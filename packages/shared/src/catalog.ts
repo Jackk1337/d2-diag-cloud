@@ -74,6 +74,16 @@ export const SERVICE_ITEMS: ServiceItem[] = [
     description: `${label} — SLABS actuator test.`,
     preconditions: PRE_STATIONARY,
     routine: id === "bleed_module",
+    steps:
+      id === "bleed_module"
+        ? [
+            "Top up the brake fluid reservoir and keep it topped up throughout.",
+            "Step 1 of 4 — front-left modulator circuit: the pump cycles its valve. Watch for a steady, bubble-free flow at the FL bleed nipple.",
+            "Step 2 of 4 — front-right circuit. Repeat the bleed at the FR nipple.",
+            "Step 3 of 4 — rear-left circuit. Repeat at the RL nipple.",
+            "Step 4 of 4 — rear-right circuit. Repeat at the RR nipple, then close all nipples.",
+          ]
+        : undefined,
   })),
 ];
 

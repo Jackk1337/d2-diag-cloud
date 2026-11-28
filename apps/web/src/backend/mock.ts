@@ -10,6 +10,7 @@ import {
   type LoggingSession,
   type FaultHistoryEntry,
   type ModuleFaultRow,
+  type Vehicle,
 } from "@d2/shared";
 import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
 
@@ -39,6 +40,8 @@ export class MockBackend implements DiagBackend {
   private clearedUntilTick: number | undefined;
   private sessions: LoggingSession[] = [];
   private history: FaultHistoryEntry[] = [];
+  private vehicles: Vehicle[] = loadVehicles();
+  private vehicleCbs = new Set<(v: Vehicle[]) => void>();
 
   /** Test/affordance hooks: simulate the connector dropping offline. */
   online = true;
@@ -235,8 +238,48 @@ export class MockBackend implements DiagBackend {
   async getLogDownloadUrl(): Promise<string | null> {
     return null; // mock: no real file
   }
+
+  /* ---- vehicles ---- */
+  subscribeVehicles(_uid: string, cb: (v: Vehicle[]) => void): Unsub {
+    this.vehicleCbs.add(cb);
+    cb(this.vehicles);
+    return () => this.vehicleCbs.delete(cb);
+  }
+  async saveVehicle(_uid: string, vehicle: Vehicle): Promise<void> {
+    const v = { ...vehicle, id: vehicle.id ?? makeNonce(), createdAt: vehicle.createdAt || Date.now() };
+    const i = this.vehicles.findIndex((x) => x.id === v.id);
+    if (i >= 0) this.vehicles[i] = v;
+    else this.vehicles = [...this.vehicles, v];
+    this._emitVehicles();
+  }
+  async deleteVehicle(_uid: string, vehicleId: string): Promise<void> {
+    this.vehicles = this.vehicles.filter((v) => v.id !== vehicleId);
+    this._emitVehicles();
+  }
+  private _emitVehicles() {
+    saveVehicles(this.vehicles);
+    this.vehicleCbs.forEach((cb) => cb(this.vehicles));
+  }
 }
 
 function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+const VKEY = "d2-mock-vehicles";
+function loadVehicles(): Vehicle[] {
+  try {
+    const raw = localStorage.getItem(VKEY);
+    if (raw) return JSON.parse(raw) as Vehicle[];
+  } catch {
+    /* ignore */
+  }
+  return [{ id: "demo-d2", name: "My Discovery 2", model: "Discovery 2 Td5", vin: "SALLTGM7_2A______", createdAt: Date.now() }];
+}
+function saveVehicles(v: Vehicle[]) {
+  try {
+    localStorage.setItem(VKEY, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getBackend } from "./backend";
-import type { AuthUser, DeviceMeta, DiagBackend } from "./backend/types";
+import type { AuthUser, DeviceMeta, DiagBackend, Vehicle } from "./backend/types";
 
 interface AppState {
   backend: DiagBackend;
@@ -9,7 +9,12 @@ interface AppState {
   devices: Array<DeviceMeta & { id: string }>;
   activeDeviceId: string | null;
   setActiveDeviceId: (id: string | null) => void;
+  vehicles: Vehicle[];
+  activeVehicleId: string | null;
+  setActiveVehicleId: (id: string | null) => void;
 }
+
+const AV_KEY = "d2-active-vehicle";
 
 const Ctx = createContext<AppState | null>(null);
 
@@ -19,12 +24,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [devices, setDevices] = useState<Array<DeviceMeta & { id: string }>>([]);
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [activeVehicleId, setActiveVehicleIdState] = useState<string | null>(
+    () => localStorage.getItem(AV_KEY),
+  );
   const touched = useRef(false);
 
   useEffect(() => backend.onAuth((u) => {
     setUser(u);
     setAuthReady(true);
   }), [backend]);
+
+  useEffect(() => {
+    if (!user) {
+      setVehicles([]);
+      return;
+    }
+    return backend.subscribeVehicles(user.uid, (vs) => {
+      setVehicles(vs);
+      setActiveVehicleIdState((cur) => (cur && vs.some((v) => v.id === cur) ? cur : vs[0]?.id ?? null));
+    });
+  }, [backend, user]);
 
   useEffect(() => {
     if (!user) {
@@ -51,6 +71,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveDeviceId: (id) => {
       touched.current = true;
       setActiveDeviceId(id);
+    },
+    vehicles,
+    activeVehicleId,
+    setActiveVehicleId: (id) => {
+      setActiveVehicleIdState(id);
+      if (id) localStorage.setItem(AV_KEY, id);
+      else localStorage.removeItem(AV_KEY);
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

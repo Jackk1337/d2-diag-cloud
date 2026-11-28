@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import { useLive } from "../live";
 import { useCommand, type Connection } from "../hooks";
 import { Badge, Button, Dot } from "./common";
+import { IconSettings, IconLogout } from "../icons";
 import { useToast } from "./Toast";
 
 const CONN: Record<Connection, { tone: "ok" | "warn" | "danger" | "neutral"; label: string }> = {
@@ -20,9 +21,9 @@ function ago(ts: number | null): string {
   return s < 2 ? "just now" : `${s}s ago`;
 }
 
-export function StatusBar() {
-  const { user, backend, devices, activeDeviceId, setActiveDeviceId } = useApp();
-  const { snapshot, meta, connection, lastUpdate } = useLive();
+export function StatusBar({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const { backend, devices, activeDeviceId, setActiveDeviceId, vehicles, activeVehicleId, setActiveVehicleId } = useApp();
+  const { snapshot, connection, lastUpdate } = useLive();
   const { run } = useCommand();
   const toast = useToast();
 
@@ -89,14 +90,33 @@ export function StatusBar() {
         ))}
       </div>
 
-      <div className="ml-auto flex items-center gap-3">
-        <button onClick={toggleMode} title="Toggle data source">
+      <div className="ml-auto flex items-center gap-2">
+        {vehicles.length > 0 && (
+          <select
+            value={activeVehicleId ?? ""}
+            onChange={(e) => setActiveVehicleId(e.target.value || null)}
+            aria-label="Active vehicle"
+            className="hidden max-w-40 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-sm sm:block"
+          >
+            {vehicles.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <button onClick={toggleMode} title="Toggle data source" aria-label={`Data source: ${mode}. Toggle.`}>
           <Badge tone={mode === "live" ? "ok" : "warn"}>{mode === "live" ? "LIVE" : "MOCK"}</Badge>
         </button>
-        <span className="hidden text-xs text-ink-dim sm:inline">{meta?.name}</span>
-        <span className="hidden text-xs text-ink-dim md:inline">{user?.email}</span>
-        <Button variant="ghost" className="px-3" onClick={() => backend.signOutUser()}>
-          Sign out
+        <button
+          onClick={onOpenSettings}
+          aria-label="Settings"
+          className="rounded-xl p-2 text-ink-dim active:bg-surface-2 active:text-ink"
+        >
+          <IconSettings size={20} />
+        </button>
+        <Button variant="ghost" className="px-2" aria-label="Sign out" onClick={() => backend.signOutUser()}>
+          <IconLogout size={20} />
         </Button>
       </div>
     </header>

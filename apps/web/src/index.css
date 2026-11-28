@@ -19,10 +19,43 @@
   --radius-2xl: 1.25rem;
 }
 
+/* Light theme — overrides the token variables (Tailwind v4 utilities read them at use). */
+html.light {
+  --color-bg: #f3f6fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #e9eef6;
+  --color-border: #d4dbe6;
+  --color-ink: #16202e;
+  --color-ink-dim: #566072;
+  --color-brand: #2563eb;
+  --color-brand-dim: #1e4fc0;
+  --color-ok: #0f9d6b;
+  --color-warn: #b7791f;
+  --color-danger: #d6453d;
+  --color-info: #1d6fe0;
+}
+
 html,
 body,
 #root {
   height: 100%;
+}
+
+/* Accessible focus ring on keyboard navigation. */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
 
 body {

@@ -4,7 +4,7 @@ import {
   createUserWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
-import { ref, onValue, push, set } from "firebase/database";
+import { ref, onValue, push, set, remove } from "firebase/database";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
 import {
   makeNonce,
@@ -14,6 +14,7 @@ import {
   type LoggingSession,
   type FaultHistoryEntry,
   type ModuleFaultRow,
+  type Vehicle,
 } from "@d2/shared";
 import { firebase } from "../firebase";
 import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
@@ -171,5 +172,25 @@ export class FirebaseBackend implements DiagBackend {
     } catch {
       return null;
     }
+  }
+
+  subscribeVehicles(uid: string, cb: (v: Vehicle[]) => void): Unsub {
+    return onValue(ref(this.fb.rtdb, `users/${uid}/vehicles`), (s) => {
+      const val = (s.val() as Record<string, Omit<Vehicle, "id">>) ?? {};
+      cb(
+        Object.entries(val)
+          .map(([id, e]) => ({ id, ...e }))
+          .sort((a, b) => a.createdAt - b.createdAt),
+      );
+    });
+  }
+  async saveVehicle(uid: string, vehicle: Vehicle): Promise<void> {
+    const { id, ...data } = vehicle;
+    data.createdAt = data.createdAt || Date.now();
+    if (id) await set(ref(this.fb.rtdb, `users/${uid}/vehicles/${id}`), data);
+    else await set(push(ref(this.fb.rtdb, `users/${uid}/vehicles`)), data);
+  }
+  async deleteVehicle(uid: string, vehicleId: string): Promise<void> {
+    await remove(ref(this.fb.rtdb, `users/${uid}/vehicles/${vehicleId}`));
   }
 }

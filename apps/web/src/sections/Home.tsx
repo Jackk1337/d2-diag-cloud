@@ -1,13 +1,16 @@
+import { type ComponentType } from "react";
 import { MODULE_LABELS, type ModuleKey } from "@d2/shared";
 import { useLive } from "../live";
 import type { View } from "../components/Shell";
 import { Badge, Card } from "../components/common";
+import { IconAlert, IconGauge, IconWrench, IconRecord } from "../icons";
 
-const TILES: Array<{ id: View; title: string; desc: string; icon: string; accent: string }> = [
-  { id: "codes", title: "Code Reading", desc: "Read & clear fault codes, scan all modules", icon: "⚠", accent: "text-warn" },
-  { id: "live", title: "Live Data", desc: "Real-time sensor & signal feeds", icon: "📈", accent: "text-info" },
-  { id: "service", title: "Service Items", desc: "Actuator tests & guided routines", icon: "🛠", accent: "text-ok" },
-  { id: "logging", title: "Logging", desc: "Record & review diagnostic sessions", icon: "⏺", accent: "text-danger" },
+type IconC = ComponentType<{ size?: number }>;
+const TILES: Array<{ id: View; title: string; desc: string; Icon: IconC; accent: string }> = [
+  { id: "codes", title: "Code Reading", desc: "Read & clear fault codes, scan all modules", Icon: IconAlert, accent: "text-warn" },
+  { id: "live", title: "Live Data", desc: "Real-time sensor & signal feeds", Icon: IconGauge, accent: "text-info" },
+  { id: "service", title: "Service Items", desc: "Actuator tests & guided routines", Icon: IconWrench, accent: "text-ok" },
+  { id: "logging", title: "Logging", desc: "Record & review diagnostic sessions", Icon: IconRecord, accent: "text-danger" },
 ];
 
 export function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
@@ -34,7 +37,9 @@ export function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
         {TILES.map((t) => (
           <button key={t.id} onClick={() => onNavigate(t.id)} className="text-left">
             <Card className="h-full p-6 transition active:scale-[0.99] active:bg-surface-2">
-              <div className={`text-4xl ${t.accent}`}>{t.icon}</div>
+              <div className={t.accent}>
+                <t.Icon size={40} />
+              </div>
               <div className="mt-3 text-xl font-bold">{t.title}</div>
               <div className="mt-1 text-sm text-ink-dim">{t.desc}</div>
             </Card>

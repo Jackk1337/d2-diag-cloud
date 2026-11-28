@@ -4,6 +4,7 @@ import { useLive } from "../live";
 import { useCommand } from "../hooks";
 import { Badge, Button, Card, EmptyState, Spinner } from "../components/common";
 import { SafetyConfirm } from "../components/SafetyConfirm";
+import { BleedWizard } from "../components/BleedWizard";
 import { useToast } from "../components/Toast";
 
 const DANGER_TONE = { info: "info", caution: "warn", danger: "danger" } as const;
@@ -14,6 +15,7 @@ export function ServiceItems() {
   const { run, state } = useCommand();
   const toast = useToast();
   const [active, setActive] = useState<ServiceItem | null>(null);
+  const [wizard, setWizard] = useState<ServiceItem | null>(null);
 
   const groups = useMemo(() => {
     const items = serviceItemsFor(module);
@@ -65,9 +67,9 @@ export function ServiceItems() {
                   variant={item.danger === "danger" ? "danger" : "primary"}
                   className="mt-3"
                   disabled={running}
-                  onClick={() => setActive(item)}
+                  onClick={() => (item.routine ? setWizard(item) : setActive(item))}
                 >
-                  {running && state.action === item.id ? <Spinner /> : "Run test"}
+                  {running && state.action === item.id ? <Spinner /> : item.routine ? "Start routine" : "Run test"}
                 </Button>
               </Card>
             ))}
@@ -78,6 +80,7 @@ export function ServiceItems() {
       {active && (
         <SafetyConfirm item={active} running={running} onCancel={() => setActive(null)} onConfirm={confirmRun} />
       )}
+      {wizard && <BleedWizard item={wizard} onClose={() => setWizard(null)} />}
     </div>
   );
 }

@@ -1,19 +1,47 @@
 import { useState } from "react";
 import { parseFault, type ModuleFaultRow, type ModuleScanStatus } from "@d2/shared";
+import { enrichFault, type Severity } from "../faultCatalog";
 import { useApp } from "../state";
 import { useLive } from "../live";
 import { useCommand, useFaultHistory } from "../hooks";
 import { Badge, Button, Card, EmptyState, Spinner } from "../components/common";
 import { useToast } from "../components/Toast";
 
+const SEV_TONE: Record<Severity, "info" | "warn" | "danger"> = {
+  info: "info",
+  warning: "warn",
+  critical: "danger",
+};
+
 function FaultCard({ fault }: { fault: string }) {
   const { text, kind } = parseFault(fault);
+  const info = enrichFault(text);
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-2 p-3">
-      <span className="mt-0.5 text-lg">{kind === "current" ? "🔴" : "🟡"}</span>
-      <div className="min-w-0">
-        <div className="text-sm font-semibold">{text}</div>
-        <Badge tone={kind === "current" ? "danger" : "warn"}>{kind}</Badge>
+    <div className="rounded-xl border border-border bg-surface-2 p-3">
+      <div className="flex items-start gap-3">
+        <span
+          className={`mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
+            kind === "current" ? "bg-danger" : "bg-warn"
+          }`}
+          aria-hidden
+        />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">{text}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            <Badge tone={kind === "current" ? "danger" : "warn"}>{kind}</Badge>
+            <Badge tone={SEV_TONE[info.severity]}>{info.severity}</Badge>
+          </div>
+          {info.causes.length > 0 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs font-semibold text-ink-dim">Likely causes</summary>
+              <ul className="mt-1 list-inside list-disc text-xs text-ink-dim">
+                {info.causes.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       </div>
     </div>
   );

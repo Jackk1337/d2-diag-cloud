@@ -8,6 +8,7 @@ import type {
   LoggingSession,
   FaultHistoryEntry,
   ModuleFaultRow,
+  Vehicle,
 } from "@d2/shared";
 
 export type Unsub = () => void;
@@ -62,6 +63,11 @@ export interface DiagBackend {
   subscribeFaultHistory(uid: string, cb: (entries: FaultHistoryEntry[]) => void): Unsub;
   subscribeSessions(uid: string, cb: (sessions: LoggingSession[]) => void): Unsub;
   getLogDownloadUrl(uid: string, session: LoggingSession): Promise<string | null>;
+
+  /* ---- vehicles / garage ---- */
+  subscribeVehicles(uid: string, cb: (vehicles: Vehicle[]) => void): Unsub;
+  saveVehicle(uid: string, vehicle: Vehicle): Promise<void>;
+  deleteVehicle(uid: string, vehicleId: string): Promise<void>;
 }
 
-export type { Snapshot, DeviceMeta, Command, CommandResult, ModuleKey, Mode, LoggingSession, FaultHistoryEntry };
+export type { Snapshot, DeviceMeta, Command, CommandResult, ModuleKey, Mode, LoggingSession, FaultHistoryEntry, Vehicle };

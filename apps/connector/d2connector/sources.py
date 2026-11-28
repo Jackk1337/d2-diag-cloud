@@ -57,6 +57,11 @@ class MockSource(Source):
             return {"ok": True, "message": "recording stopped"}
         if action == "force_error":
             raise RuntimeError("simulated bus error (7F 21 11)")
+        if action == "bleed_module":
+            step = params.get("step")
+            if step:
+                return {"ok": True, "message": f"bleed step {step} cycled (mock)"}
+            return {"ok": True, "message": "bleed sequence cycled (mock)"}
         # actuators / outputs
         return {"ok": True, "message": f"{action} actuated (mock)"}
 

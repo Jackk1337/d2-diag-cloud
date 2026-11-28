@@ -146,6 +146,8 @@ export interface ServiceItem {
   preconditions: string[];
   /** Multi-step guided routine (e.g. ABS bleed) rather than a one-shot. */
   routine?: boolean;
+  /** For a routine: ordered step instructions shown in the wizard. */
+  steps?: string[];
 }
 
 /** Expected field metadata so the UI can render layout before any data arrives. */
