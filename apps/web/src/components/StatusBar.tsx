@@ -1,0 +1,104 @@
+import { MODULE_LABELS, type ModuleKey } from "@d2/shared";
+import { useApp } from "../state";
+import { useLive } from "../live";
+import { useCommand, type Connection } from "../hooks";
+import { Badge, Button, Dot } from "./common";
+import { useToast } from "./Toast";
+
+const CONN: Record<Connection, { tone: "ok" | "warn" | "danger" | "neutral"; label: string }> = {
+  "no-device": { tone: "neutral", label: "No device" },
+  offline: { tone: "danger", label: "Connector offline" },
+  connecting: { tone: "warn", label: "Connecting…" },
+  connected: { tone: "ok", label: "Live" },
+  stale: { tone: "warn", label: "Stale data" },
+  error: { tone: "danger", label: "Bus error" },
+};
+
+function ago(ts: number | null): string {
+  if (!ts) return "";
+  const s = Math.round((Date.now() - ts) / 1000);
+  return s < 2 ? "just now" : `${s}s ago`;
+}
+
+export function StatusBar() {
+  const { user, backend, devices, activeDeviceId, setActiveDeviceId } = useApp();
+  const { snapshot, meta, connection, lastUpdate } = useLive();
+  const { run } = useCommand();
+  const toast = useToast();
+
+  const conn = CONN[connection];
+  const module = (snapshot?.module ?? "motor") as ModuleKey;
+  const mode = snapshot?.mode ?? "mock";
+
+  const setModule = async (m: ModuleKey) => {
+    const r = await run("select_module", { module: m });
+    if (r.error) toast.error(r.error);
+  };
+  const toggleMode = async () => {
+    const next = mode === "live" ? "mock" : "live";
+    const r = await run("set_mode", { mode: next });
+    if (r.error) toast.error(r.error);
+    else toast.ok(`Switched to ${next.toUpperCase()}`);
+  };
+
+  return (
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2">
+      <div className="text-lg font-black tracking-tight">
+        D2<span className="text-info">Diag</span>
+      </div>
+
+      {/* connection */}
+      <div className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-1.5">
+        <Dot tone={conn.tone} />
+        <span className="text-sm font-semibold">{conn.label}</span>
+        {connection === "connecting" && snapshot?.connect_phase && (
+          <span className="text-xs text-ink-dim">{snapshot.connect_phase}</span>
+        )}
+        {connection === "connected" && (
+          <span className="text-xs text-ink-dim">· {ago(lastUpdate)}</span>
+        )}
+      </div>
+
+      {/* device picker */}
+      {devices.length > 0 && (
+        <select
+          value={activeDeviceId ?? ""}
+          onChange={(e) => setActiveDeviceId(e.target.value)}
+          className="rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-sm"
+        >
+          {devices.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} {d.online ? "●" : "○"}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {/* module selector */}
+      <div className="flex gap-1 rounded-xl bg-surface-2 p-1">
+        {(Object.keys(MODULE_LABELS) as ModuleKey[]).map((m) => (
+          <button
+            key={m}
+            onClick={() => setModule(m)}
+            className={`rounded-lg px-3 py-1 text-xs font-bold ${
+              module === m ? "bg-brand text-white" : "text-ink-dim active:text-ink"
+            }`}
+          >
+            {m.toUpperCase()}
+          </button>
+        ))}
+      </div>
+
+      <div className="ml-auto flex items-center gap-3">
+        <button onClick={toggleMode} title="Toggle data source">
+          <Badge tone={mode === "live" ? "ok" : "warn"}>{mode === "live" ? "LIVE" : "MOCK"}</Badge>
+        </button>
+        <span className="hidden text-xs text-ink-dim sm:inline">{meta?.name}</span>
+        <span className="hidden text-xs text-ink-dim md:inline">{user?.email}</span>
+        <Button variant="ghost" className="px-3" onClick={() => backend.signOutUser()}>
+          Sign out
+        </Button>
+      </div>
+    </header>
+  );
+}

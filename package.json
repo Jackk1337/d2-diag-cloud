@@ -1,0 +1,26 @@
+{
+  "name": "d2-diag-cloud",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Touch-first cloud diagnostic suite for the Land Rover Discovery 2 Td5 (web + Firebase + local connector).",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace apps/web run dev",
+    "build": "npm --workspace packages/shared run build && npm --workspace apps/web run build",
+    "typecheck": "npm --workspace packages/shared run typecheck && npm --workspace apps/web run typecheck",
+    "test": "npm --workspace apps/web run test",
+    "emulators": "cd firebase && firebase emulators:start --project d2-diag-dev",
+    "connector": "apps/connector/.venv/bin/python -m d2connector",
+    "lint": "npm --workspace apps/web run lint"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.35.1",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

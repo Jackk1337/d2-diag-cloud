@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null && data.child('meta/ownerUid').val() === auth.uid",
+        ".write": "auth != null && (!data.exists() || data.child('meta/ownerUid').val() === auth.uid) && (!newData.child('meta/ownerUid').exists() || newData.child('meta/ownerUid').val() === auth.uid)"
+      }
+    },
+    "commands": {
+      "$deviceId": {
+        ".read": "auth != null && root.child('devices').child($deviceId).child('meta/ownerUid').val() === auth.uid",
+        ".write": "auth != null && root.child('devices').child($deviceId).child('meta/ownerUid').val() === auth.uid"
+      }
+    },
+    "pairingCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { parseFault, type ModuleFaultRow, type ModuleScanStatus } from "@d2/shared";
+import { useApp } from "../state";
+import { useLive } from "../live";
+import { useCommand, useFaultHistory } from "../hooks";
+import { Badge, Button, Card, EmptyState, Spinner } from "../components/common";
+import { useToast } from "../components/Toast";
+
+function FaultCard({ fault }: { fault: string }) {
+  const { text, kind } = parseFault(fault);
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-2 p-3">
+      <span className="mt-0.5 text-lg">{kind === "current" ? "🔴" : "🟡"}</span>
+      <div className="min-w-0">
+        <div className="text-sm font-semibold">{text}</div>
+        <Badge tone={kind === "current" ? "danger" : "warn"}>{kind}</Badge>
+      </div>
+    </div>
+  );
+}
+
+const SCAN_TONE: Record<ModuleScanStatus, "ok" | "danger" | "warn" | "neutral"> = {
+  ok: "ok",
+  faults: "danger",
+  error: "warn",
+  unimplemented: "neutral",
+};
+
+export function CodeReading() {
+  const { backend, user, activeDeviceId } = useApp();
+  const { snapshot, connection } = useLive();
+  const { run, state } = useCommand();
+  const history = useFaultHistory();
+  const toast = useToast();
+
+  const [report, setReport] = useState<ModuleFaultRow[] | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const busy = state.status === "queued" || state.status === "acked" || state.status === "running";
+  const faults = snapshot?.faults ?? [];
+
+  const clear = async () => {
+    setConfirmClear(false);
+    const r = await run("clear_faults", undefined, { requireConfirm: true });
+    if (r.error) toast.error(r.error);
+    else toast.ok("Fault memory cleared");
+  };
+
+  const scanAll = async () => {
+    const r = await run("read_all_faults");
+    if (r.error) {
+      toast.error(r.error);
+      return;
+    }
+    const rep = (r.cmd?.result?.report as ModuleFaultRow[] | undefined) ?? [];
+    setReport(rep);
+    if (user && activeDeviceId) await backend.saveFaultHistory(user.uid, activeDeviceId, rep);
+    toast.ok("All-module scan complete");
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      {/* current module */}
+      <Card className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Current module</h2>
+          <div className="flex gap-2">
+            <Button variant="danger" disabled={busy || connection === "offline" || faults.length === 0} onClick={() => setConfirmClear(true)}>
+              {busy && state.action === "clear_faults" ? <Spinner /> : "Clear codes"}
+            </Button>
+          </div>
+        </div>
+        {connection === "offline" ? (
+          <EmptyState title="Connector offline" hint="Start the connector to read codes." />
+        ) : faults.length === 0 ? (
+          <div className="rounded-xl border border-ok/30 bg-ok/10 p-4 text-sm font-semibold text-ok">
+            ✓ No fault codes stored on this module.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {faults.map((f, i) => (
+              <FaultCard key={i} fault={f} />
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* all modules */}
+      <Card className="p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold">All-module scan</h2>
+          <Button variant="primary" disabled={busy || connection === "offline"} onClick={scanAll}>
+            {busy && state.action === "read_all_faults" ? <Spinner /> : "Scan all"}
+          </Button>
+        </div>
+        {!report ? (
+          <p className="text-sm text-ink-dim">Scan every module sequentially for stored faults.</p>
+        ) : (
+          <div className="space-y-2">
+            {report.map((row) => (
+              <div key={row.module} className="rounded-xl border border-border bg-surface-2 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold">{row.module}</span>
+                  <Badge tone={SCAN_TONE[row.status]}>{row.status}</Badge>
+                </div>
+                {row.note && <div className="mt-1 text-xs text-ink-dim">{row.note}</div>}
+                {row.faults.map((f, i) => (
+                  <div key={i} className="mt-1 text-sm text-ink-dim">
+                    • {parseFault(f).text}
+                  </div>
+                ))}
+                {row.error && <div className="mt-1 text-sm text-danger">{row.error}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* history */}
+      {history.length > 0 && (
+        <Card className="p-4">
+          <h2 className="mb-3 text-lg font-bold">Scan history</h2>
+          <div className="space-y-2">
+            {history.slice(0, 8).map((h) => {
+              const faulty = h.report.filter((r) => r.status === "faults").length;
+              return (
+                <div key={h.id} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm">
+                  <span className="text-ink-dim">{new Date(h.at).toLocaleString()}</span>
+                  <Badge tone={faulty ? "danger" : "ok"}>{faulty ? `${faulty} module(s) with faults` : "clean"}</Badge>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {confirmClear && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4">
+          <Card className="w-full max-w-sm p-6">
+            <h3 className="text-xl font-bold">Clear fault codes?</h3>
+            <p className="mt-2 text-sm text-ink-dim">
+              This erases stored faults on the current module. Faults for live problems will return.
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" onClick={clear}>
+                Clear codes
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

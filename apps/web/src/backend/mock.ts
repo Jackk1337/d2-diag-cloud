@@ -1,0 +1,242 @@
+import {
+  mockSnapshot,
+  mockFaultReport,
+  makeNonce,
+  type Snapshot,
+  type DeviceMeta,
+  type Command,
+  type ModuleKey,
+  type Mode,
+  type LoggingSession,
+  type FaultHistoryEntry,
+  type ModuleFaultRow,
+} from "@d2/shared";
+import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
+
+const DEVICE_ID = "mock-connector-1";
+
+/**
+ * In-browser mock backend: simulates the connector + Firebase so the whole app runs
+ * with `npm run dev` and every state (incl. offline, errors, command lifecycle) is
+ * exercisable without any cloud. Deterministic-ish moving data via shared mockSnapshot.
+ */
+export class MockBackend implements DiagBackend {
+  readonly kind = "mock" as const;
+
+  private user: AuthUser | null = null;
+  private authCbs = new Set<(u: AuthUser | null) => void>();
+  private liveCbs = new Set<(s: Snapshot | null, m: DeviceMeta | null) => void>();
+  private deviceCbs = new Set<(d: Array<DeviceMeta & { id: string }>) => void>();
+  private sessionCbs = new Set<(s: LoggingSession[]) => void>();
+  private historyCbs = new Set<(e: FaultHistoryEntry[]) => void>();
+  private cmdWatchers = new Map<string, Set<(c: Command) => void>>();
+  private commands = new Map<string, Command>();
+
+  private tick = 0;
+  private module: ModuleKey = "motor";
+  private mode: Mode = "mock";
+  private recording = false;
+  private clearedUntilTick: number | undefined;
+  private sessions: LoggingSession[] = [];
+  private history: FaultHistoryEntry[] = [];
+
+  /** Test/affordance hooks: simulate the connector dropping offline. */
+  online = true;
+
+  constructor() {
+    setInterval(() => this.step(), 500);
+  }
+
+  private step() {
+    this.tick += 1;
+    const meta = this.meta();
+    let snap: Snapshot | null = null;
+    if (this.online) {
+      snap = mockSnapshot(this.module, this.tick, {
+        clearedUntilTick: this.clearedUntilTick,
+        recording: this.recording,
+      });
+    }
+    this.liveCbs.forEach((cb) => cb(snap, meta));
+    this.deviceCbs.forEach((cb) => cb([{ ...meta, id: DEVICE_ID }]));
+  }
+
+  private meta(): DeviceMeta {
+    return {
+      ownerUid: this.user?.uid ?? "mock-uid",
+      name: "Garage Pi (mock)",
+      connectorVersion: "0.1.0-mock",
+      online: this.online,
+      lastSeen: Date.now(),
+    };
+  }
+
+  /* ---- auth ---- */
+  onAuth(cb: (u: AuthUser | null) => void): Unsub {
+    this.authCbs.add(cb);
+    cb(this.user);
+    return () => this.authCbs.delete(cb);
+  }
+  async signIn(email: string, _password?: string): Promise<void> {
+    await delay(300);
+    this.user = { uid: "mock-uid", email };
+    this.authCbs.forEach((cb) => cb(this.user));
+  }
+  async signUp(email: string, password: string): Promise<void> {
+    return this.signIn(email, password);
+  }
+  async signOutUser(): Promise<void> {
+    this.user = null;
+    this.authCbs.forEach((cb) => cb(null));
+  }
+
+  /* ---- devices ---- */
+  subscribeDevices(_uid: string, cb: (d: Array<DeviceMeta & { id: string }>) => void): Unsub {
+    this.deviceCbs.add(cb);
+    cb([{ ...this.meta(), id: DEVICE_ID }]);
+    return () => this.deviceCbs.delete(cb);
+  }
+  async createPairingCode(): Promise<string> {
+    await delay(200);
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  /* ---- live ---- */
+  subscribeLive(_deviceId: string, cb: (s: Snapshot | null, m: DeviceMeta | null) => void): Unsub {
+    this.liveCbs.add(cb);
+    cb(this.online ? mockSnapshot(this.module, this.tick, { recording: this.recording }) : null, this.meta());
+    return () => this.liveCbs.delete(cb);
+  }
+
+  /* ---- commands ---- */
+  async sendCommand(
+    deviceId: string,
+    uid: string,
+    action: string,
+    params?: Record<string, unknown>,
+    opts?: { requireConfirm?: boolean },
+  ): Promise<CommandHandle> {
+    const cmdId = makeNonce();
+    const cmd: Command = {
+      id: cmdId,
+      action,
+      params,
+      issuedByUid: uid,
+      ts: Date.now(),
+      nonce: cmdId,
+      status: "queued",
+      requireConfirm: opts?.requireConfirm,
+    };
+    this.commands.set(cmdId, cmd);
+    this.emitCmd(cmd);
+    // simulate the connector processing it
+    this.process(cmd);
+    return { deviceId, cmdId };
+  }
+
+  private async process(cmd: Command) {
+    // If the connector is "offline", the command never acks -> UI should time out.
+    if (!this.online) return;
+    await delay(250);
+    this.update(cmd.id!, { status: "acked" });
+    await delay(300);
+    this.update(cmd.id!, { status: "running" });
+    await delay(500);
+
+    const a = cmd.action;
+    try {
+      if (a === "set_mode") {
+        this.mode = (cmd.params?.mode as Mode) ?? this.mode;
+        this.done(cmd.id!, { ok: true, message: `Mode → ${this.mode}` });
+      } else if (a === "select_module") {
+        this.module = (cmd.params?.module as ModuleKey) ?? this.module;
+        this.done(cmd.id!, { ok: true, message: `Module → ${this.module}` });
+      } else if (a === "clear_faults") {
+        this.clearedUntilTick = this.tick + 8; // faults return after ~4s
+        this.done(cmd.id!, { ok: true, message: "Fault memory cleared" });
+      } else if (a === "read_all_faults") {
+        this.done(cmd.id!, { ok: true, report: mockFaultReport() as ModuleFaultRow[] });
+      } else if (a === "start_logging") {
+        this.recording = true;
+        const s: LoggingSession = {
+          id: makeNonce(),
+          deviceId: DEVICE_ID,
+          module: this.module,
+          mode: this.mode,
+          startedAt: Date.now(),
+          storagePath: `users/mock-uid/logs/${makeNonce()}.jsonl`,
+        };
+        this.sessions = [s, ...this.sessions];
+        this.sessionCbs.forEach((cb) => cb(this.sessions));
+        this.done(cmd.id!, { ok: true, message: "Recording started" });
+      } else if (a === "stop_logging") {
+        this.recording = false;
+        if (this.sessions[0] && !this.sessions[0].endedAt) {
+          this.sessions[0] = {
+            ...this.sessions[0],
+            endedAt: Date.now(),
+            frameCount: 120 + Math.floor(Math.random() * 400),
+          };
+          this.sessions = [...this.sessions];
+          this.sessionCbs.forEach((cb) => cb(this.sessions));
+        }
+        this.done(cmd.id!, { ok: true, message: "Recording stopped" });
+      } else if (a === "force_error") {
+        throw new Error("simulated bus error (7F 21 11 — requestOutOfRange)");
+      } else {
+        // actuator / output tests
+        this.done(cmd.id!, { ok: true, message: `${a} actuated (mock)` });
+      }
+    } catch (e) {
+      this.update(cmd.id!, { status: "error", result: { ok: false, error: (e as Error).message } });
+    }
+  }
+
+  private done(id: string, result: Command["result"]) {
+    this.update(id, { status: "done", result });
+  }
+  private update(id: string, patch: Partial<Command>) {
+    const cur = this.commands.get(id);
+    if (!cur) return;
+    const next = { ...cur, ...patch };
+    this.commands.set(id, next);
+    this.emitCmd(next);
+  }
+  private emitCmd(cmd: Command) {
+    this.cmdWatchers.get(cmd.id!)?.forEach((cb) => cb(cmd));
+  }
+  watchCommand(handle: CommandHandle, cb: (c: Command) => void): Unsub {
+    let set = this.cmdWatchers.get(handle.cmdId);
+    if (!set) {
+      set = new Set();
+      this.cmdWatchers.set(handle.cmdId, set);
+    }
+    set.add(cb);
+    const cur = this.commands.get(handle.cmdId);
+    if (cur) cb(cur);
+    return () => set!.delete(cb);
+  }
+
+  /* ---- persistence ---- */
+  async saveFaultHistory(_uid: string, deviceId: string, report: ModuleFaultRow[]): Promise<void> {
+    this.history = [{ id: makeNonce(), deviceId, at: Date.now(), report }, ...this.history];
+    this.historyCbs.forEach((cb) => cb(this.history));
+  }
+  subscribeFaultHistory(_uid: string, cb: (e: FaultHistoryEntry[]) => void): Unsub {
+    this.historyCbs.add(cb);
+    cb(this.history);
+    return () => this.historyCbs.delete(cb);
+  }
+  subscribeSessions(_uid: string, cb: (s: LoggingSession[]) => void): Unsub {
+    this.sessionCbs.add(cb);
+    cb(this.sessions);
+    return () => this.sessionCbs.delete(cb);
+  }
+  async getLogDownloadUrl(): Promise<string | null> {
+    return null; // mock: no real file
+  }
+}
+
+function delay(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
