@@ -1,11 +1,9 @@
 [project]
 name = "d2connector"
 version = "0.1.0"
-description = "Local USB<->cloud bridge for D2 Diag Cloud: reuses the d2diag K-line stack and syncs to Firebase."
+description = "Local-first server for D2 Diag: serves the web app + a localhost API, reusing the d2diag K-line stack."
 requires-python = ">=3.9"
-dependencies = [
-    "requests>=2.31",
-]
+dependencies = []  # stdlib only for mock/serve; d2diag is optional (live path)
 
 # The live (car) path reuses the proven d2diag library. Install it editable in dev:
 #   pip install -e ../../../discovery2-diag

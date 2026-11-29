@@ -1,0 +1,10 @@
+{
+  "project_id": "d2-diag-dev",
+  "api_key": "demo-api-key",
+  "host": "127.0.0.1",
+  "use_emulator": true,
+  "device_id": "connector-47f91918",
+  "device_name": "E2E Pi",
+  "owner_email": "tester@d2.dev",
+  "owner_password": "test1234"
+}

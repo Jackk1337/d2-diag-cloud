@@ -17,14 +17,15 @@ import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
 const DEVICE_ID = "mock-connector-1";
 
 /**
- * In-browser mock backend: simulates the connector + Firebase so the whole app runs
- * with `npm run dev` and every state (incl. offline, errors, command lifecycle) is
- * exercisable without any cloud. Deterministic-ish moving data via shared mockSnapshot.
+ * In-browser mock backend: simulates the connector so the whole app runs with
+ * `npm run dev` and every state (incl. offline, errors, command lifecycle) is
+ * exercisable without the connector. Deterministic-ish moving data via shared mockSnapshot.
  */
 export class MockBackend implements DiagBackend {
   readonly kind = "mock" as const;
 
-  private user: AuthUser | null = null;
+  // Local-first: no login — a fixed local user is always present.
+  private user: AuthUser | null = { uid: "local-dev", email: "demo@local" };
   private authCbs = new Set<(u: AuthUser | null) => void>();
   private liveCbs = new Set<(s: Snapshot | null, m: DeviceMeta | null) => void>();
   private deviceCbs = new Set<(d: Array<DeviceMeta & { id: string }>) => void>();

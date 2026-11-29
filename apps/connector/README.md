@@ -1,40 +1,40 @@
 # d2connector
 
-Local USB↔cloud bridge for D2 Diag Cloud. Owns the K-line cable and all real-time protocol
-timing + **local safety gating**, reusing the proven [`d2diag`](../../../discovery2-diag) stack
-for the live path. Streams live snapshots to Firebase RTDB and drains a command queue.
+The local server for D2 Diag. Serves the built web app and a localhost API (live data over
+SSE, commands, vehicles/sessions/history) and talks to the K-line cable, reusing the proven
+[`d2diag`](../../../discovery2-diag) stack for the live path. **Stdlib only** for mock/serve —
+no third-party deps. Owns all real-time protocol timing and local safety gating.
 
-`--mock` needs no car, no cable, and no `d2diag` — only `requests`.
-
-## Install (dev)
+## Install
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install requests          # mock mode
-.venv/bin/pip install -e ../../../discovery2-diag   # add the live (car) path
+pip install -e .                       # mock/serve (stdlib only)
+pip install -e ../../../discovery2-diag   # add the live (car) path
 ```
 
 ## Use
 ```bash
-# configure owner account + device (v1: email/password; prod: pairing-code → custom token)
-.venv/bin/python -m d2connector pair
+# serve the UI + API with synthetic data, open a browser
+python -m d2connector serve --mock --open
 
-# run against the Firebase emulator with synthetic data
-D2_OWNER_EMAIL=you@example.com D2_OWNER_PASSWORD=test123 \
-  .venv/bin/python -m d2connector run --mock
+# serve against the car
+python -m d2connector serve --serial auto
 
-# run against the car
-.venv/bin/python -m d2connector run --serial auto
+# options: --port 8787  --web <dist dir>  --open
+python -m d2connector config            # show config + data dir
 ```
 
-## Safety model
-`safety.py` rejects **stale** commands (older than 30 s), **replayed** commands (seen nonce),
-**unknown** actions, and actuator commands that weren't confirmed in the UI. Live sources add
-vehicle-state checks. The cloud is never in the protocol timing loop.
+## API (same-origin, localhost)
+`GET /api/meta` · `GET /api/snapshot` · `GET /api/events` (SSE) · `POST /api/command`
+`GET/POST /api/vehicles` · `DELETE /api/vehicles/{id}` · `GET /api/sessions`
+`GET/POST /api/history` · `GET /api/logs/{id}` · static web app with SPA fallback.
 
-## Config
-Env (or `connector-state.json` via `pair`): `D2_PROJECT_ID`, `D2_API_KEY`, `D2_EMULATOR_HOST`,
-`D2_USE_EMULATOR`, `D2_OWNER_EMAIL`, `D2_OWNER_PASSWORD`, `D2_DEVICE_NAME`. See `d2connector config`.
+## Safety
+`safety.py` rejects stale (>30 s), replayed (seen nonce), unknown, or unconfirmed actuator
+commands before any bus access. The browser is never in the timing loop.
+
+## Data
+JSON files in the per-OS data dir (`datadir.py`): `%APPDATA%\d2diag`,
+`~/Library/Application Support/d2diag`, or `~/.local/share/d2diag`. Override with `D2_DATA_DIR`.
 
 ## Packaging (later)
-`pyinstaller -F -n d2connector d2connector/__main__.py` per OS (CI matrix) → a `.exe` for
-Windows, a binary/.app for macOS, a binary for Linux.
+`pyinstaller -F -n d2connector d2connector/__main__.py` per OS → one binary per platform.

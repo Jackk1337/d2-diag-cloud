@@ -14,23 +14,10 @@ apps/connector/.venv/
 apps/connector/build/
 apps/connector/dist/
 *.egg-info/
-# firebase
-.firebase/
-firebase/*-debug.log
-firebase-debug.log
-ui-debug.log
-database-debug.log
-firestore-debug.log
-storage-debug.log
-# emulator persisted data (opt-in exports)
-firebase/emulator-data/
 # env / secrets
 .env
 .env.local
 apps/web/.env.local
-apps/connector/d2connector.toml
 *.local
-# connector runtime state
-connector-state.json
 # os
 .DS_Store

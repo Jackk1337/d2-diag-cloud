@@ -1,90 +1,76 @@
-# D2 Diag Cloud
+# D2 Diag
 
-A touch-first, Autel-MaxiCom-style **cloud diagnostic suite for the Land Rover Discovery 2
-Td5**. Built as SaaS: a web app (Vercel) + Firebase + a small local **connector** that
-bridges the USB K-line cable to the cloud, reusing the car-proven
-[`discovery2-diag`](../discovery2-diag) protocol stack.
+A **local-first**, touch-friendly diagnostic app for the **Land Rover Discovery 2 Td5**.
+Everything runs on your own machine — a small Python server serves the web UI *and* talks to
+the K-line cable. No cloud, no accounts, works with no internet. (A small optional API may be
+added later for extras; the app doesn't need it.)
 
-Four sections, Autel-style: **Code Reading**, **Live Data**, **Service Items**, **Logging**.
+Autel-MaxiCom-style, four sections: **Code Reading · Live Data · Service Items · Logging**.
 
-## Architecture
-
+## How it works
 ```
-┌────────────┐   Firebase (Auth + Realtime DB + Storage)   ┌──────────────┐
-│  Web app   │  ── live snapshot (RTDB) ◀──────────────────│  Connector   │
-│ React+Vite │  ── commands (RTDB) ───────────────────────▶│  (Python)    │──USB──▶ car
-│ (Vercel)   │  ── sessions / fault history / logs          │ reuses d2diag│  K-line
-└────────────┘                                              └──────────────┘
+┌─────────────────────────────────────────────┐
+│  Python connector (localhost:8787)           │
+│   • serves the built web UI                   │
+│   • /api  → live data (SSE), commands,        │──USB──▶ car
+│            vehicles, sessions, history        │  K-line
+│   • reuses the proven d2diag K-line stack     │   (or --mock)
+│   • stores data in a local JSON file          │
+└───────────────┬─────────────────────────────┘
+                │  http://localhost:8787
+          your browser (the web app)
 ```
+The connector owns all real-time timing and safety gating; the browser is just the UI.
 
-- **The connector owns all real-time protocol timing and safety gating.** The cloud only
-  dispatches high-level commands; the connector rejects stale/replayed commands and
-  re-checks actuator safety locally before touching the bus.
-- **Live data** streams connector → RTDB `/devices/{id}/live` → web (one subscription).
-- **Commands** go web → RTDB `/commands/{id}/{cmdId}` → connector → result patched back, with
-  a full lifecycle (queued → acked → running → done/error) and a hard client timeout.
-
-## Repo layout
-```
-apps/web/          React + TS + Vite + Tailwind SPA (→ Vercel)
-apps/connector/    Python agent; reuses d2diag; PyInstaller target
-packages/shared/   TS data contract (Snapshot/Command/ServiceItem/…) + mock generator
-firebase/          emulator config, RTDB + Storage security rules
-```
-
-## Quick start — zero setup (in-browser mock)
-The web app ships with a full in-browser **mock backend**, so you can see the whole product
-with no cloud and no car:
+## Run it (no car needed — mock mode)
 ```bash
+# one-time
 npm install
-npm run dev            # http://localhost:5173  (sign in with any email/password)
-```
-Everything works: live gauges move, codes read/clear, service tests run behind safety
-confirms, logging sessions record. A **MOCK** badge is shown so it's never mistaken for live.
+pip install -e apps/connector         # the local server (stdlib only; add d2diag later for the car)
 
-## Full pipeline — Firebase emulator + connector (no car needed)
-Three terminals:
+# build the UI and launch — opens your browser at http://localhost:8787
+npm run app
+```
+`npm run app` builds the web app and starts the connector serving it with synthetic data.
+Everything works: live gauges, codes read/clear + all-module scan, service tests incl. the
+ABS-bleed wizard, logging, vehicles/garage (persist across restarts), dark/light theme, units.
+
+### Just the UI (fast dev loop)
 ```bash
-# 1) Firebase emulators (Auth + RTDB + Storage)   — needs Java 11+
-npm run emulators
-
-# 2) Connector in mock mode (pushes synthetic data to the emulator)
-cd apps/connector
-D2_OWNER_EMAIL=you@example.com D2_OWNER_PASSWORD=test123 \
-  .venv/bin/python -m d2connector run --mock
-
-# 3) Web app pointed at the emulator
-cd apps/web
-printf "VITE_BACKEND=firebase\nVITE_USE_EMULATOR=1\n" > .env.local
-npm run dev
+npm run dev        # Vite dev server at :5173, in-browser mock data (no connector)
 ```
-Sign up in the web app with the **same email/password** the connector uses; the device shows
-**online** and live mock data flows end to end.
 
 ## With the car
-Install the connector's live deps and point it at the cable:
 ```bash
-cd apps/connector
-.venv/bin/pip install -e ../../../discovery2-diag   # the proven d2diag stack
-.venv/bin/python -m d2connector run --serial auto
+pip install -e ../discovery2-diag      # the proven d2diag K-line stack
+python -m d2connector serve --serial auto --open
 ```
 
-## Scripts
+## Where things live
+```
+apps/web/          React + TS + Vite + Tailwind UI
+apps/connector/    Python local server (serves UI + /api), reuses d2diag; PyInstaller target
+packages/shared/   TS data contract + mock generator
+```
+Local data (vehicles, sessions, fault history, logs) is stored per-OS:
+`%APPDATA%\d2diag` (Windows) · `~/Library/Application Support/d2diag` (macOS) ·
+`~/.local/share/d2diag` (Linux).
+
+## Commands
 | command | what |
 |---|---|
-| `npm run dev` | web app (mock backend) |
-| `npm run build` | typecheck + build shared & web |
-| `npm run test` | shared contract + web render tests (Vitest) |
-| `npm run emulators` | Firebase Auth/RTDB/Storage emulators |
-| `python -m d2connector run --mock` | connector against the emulator |
+| `npm run app` | build UI + serve locally (mock), open browser |
+| `python -m d2connector serve --mock\|--serial auto [--port N] [--open]` | run the local server |
+| `d2connector config` | show config + data dir |
+| `npm run dev` | UI-only dev server (mock) |
+| `npm test` | web + shared tests (Vitest) |
+| `python3 apps/connector/tests/test_*.py` | connector tests |
 
-## Testing
-- Web + shared: `npm test` (Vitest).
-- Connector: `cd apps/connector && python3 tests/test_connector.py` (or `pytest`).
+## Packaging (later)
+`pyinstaller -F -n d2connector apps/connector/d2connector/__main__.py` per OS (CI matrix) →
+a single `.exe` / mac / linux binary that bundles the UI and needs no Python install.
 
-## Status / scope
-v1 is **deploy-ready scaffold, runnable fully locally**. Real Vercel/Firebase deploy needs
-your accounts (configs are in place). Modules: **TD5** (full) and **SLABS** (full) with live
-data + service tests; **BCU** read-only; ACE/autobox/airbag fault-read experimental via the
-all-module scan. Out of scope for v1: Go/Rust connector, Android/iOS, billing, and the
-BCU EKA/Valeo seed→key (still unknown).
+## Scope
+Local-first v1. Modules: **TD5** (full) + **SLABS** (full) live data + service tests; **BCU**
+read-only; ACE/autobox/airbag fault-read experimental. Not included: a cloud/API (deferred),
+the BCU EKA (Valeo seed→key still unknown), and prebuilt binaries (planned).

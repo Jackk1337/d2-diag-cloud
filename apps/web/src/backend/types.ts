@@ -24,13 +24,13 @@ export interface CommandHandle {
 }
 
 /**
- * The one boundary the UI talks to. Implemented by `mock` (in-browser, no backend)
- * and `firebase` (Auth + RTDB + Firestore + Storage, emulator in dev). Keeping the UI
- * behind this interface means the whole app runs and all error paths are testable
- * without any cloud, and switching to the real pipeline is a single env var.
+ * The one boundary the UI talks to. Implemented by `mock` (in-browser, no server) and
+ * `local` (the connector's localhost /api). Keeping the UI behind this interface means the
+ * whole app runs and all error paths are testable without the connector, switching is one
+ * env var, and a future remote/API backend can slot in here unchanged.
  */
 export interface DiagBackend {
-  readonly kind: "mock" | "firebase";
+  readonly kind: "mock" | "local";
 
   /* ---- auth ---- */
   onAuth(cb: (user: AuthUser | null) => void): Unsub;
