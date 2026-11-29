@@ -1,12 +1,15 @@
 name: build
 
-# Builds the single-file connector binary (bundling the web UI) for all three desktop
-# OSes. Runs on a version tag or manually. Artifacts are mock/serve-capable out of the box;
-# for the live K-line path, install d2diag in the build (see the commented step).
+# Builds the single-file connector binary (bundling the web UI + the d2diag live stack)
+# for Windows/macOS/Linux. On a `v*` tag it attaches the binaries + SHA256 sums to a GitHub
+# Release. Code-signing is left as documented, optional steps (see DISTRIBUTING.md).
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the Release on a tag
 
 jobs:
   binary:
@@ -15,11 +18,14 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            artifact: d2connector-linux
+            asset: d2connector-linux
+            src: apps/connector/dist/d2connector
           - os: macos-latest
-            artifact: d2connector-macos
+            asset: d2connector-macos
+            src: apps/connector/dist/d2connector
           - os: windows-latest
-            artifact: d2connector-windows
+            asset: d2connector-windows.exe
+            src: apps/connector/dist/d2connector.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,23 +34,41 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - run: npm run build # builds packages/shared + apps/web → apps/web/dist
+      - run: npm run build # packages/shared + apps/web → apps/web/dist
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pyinstaller
-      # For a car-ready (live) binary, also install the K-line stack:
-      # - run: pip install "d2diag @ git+https://github.com/JakeRoadside/discovery2-diag"
+      # Live (car) K-line stack. If discovery2-diag is private, add a token to the URL.
+      - run: pip install "d2diag @ git+https://github.com/JakeRoadside/discovery2-diag"
 
       - name: Build binary
         working-directory: apps/connector
         run: pyinstaller --clean -y d2connector.spec
 
+      # ---- package: rename + checksum (per-OS shell) ----
+      - name: Package (unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p out
+          cp "${{ matrix.src }}" "out/${{ matrix.asset }}"
+          chmod +x "out/${{ matrix.asset }}"
+          shasum -a 256 "out/${{ matrix.asset }}" > "out/${{ matrix.asset }}.sha256"
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item "${{ matrix.src }}" "out/${{ matrix.asset }}"
+          (Get-FileHash "out/${{ matrix.asset }}" -Algorithm SHA256).Hash | Out-File "out/${{ matrix.asset }}.sha256"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: |
-            apps/connector/dist/d2connector
-            apps/connector/dist/d2connector.exe
-          if-no-files-found: ignore
+          name: ${{ matrix.asset }}
+          path: out/*
+
+      - name: Attach to release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*

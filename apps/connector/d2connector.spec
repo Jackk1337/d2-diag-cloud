@@ -15,10 +15,12 @@ hidden = []
 # Bundle the live (car) K-line stack + pyserial only if installed in the build env.
 try:
     import d2diag  # noqa: F401
-    from PyInstaller.utils.hooks import collect_submodules
+    from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 
     hidden += collect_submodules("d2diag")
     hidden += ["serial", "serial.tools", "serial.tools.list_ports"]
+    # d2diag ships signal-store JSON + html as package data — needed by the live decoder.
+    datas += collect_data_files("d2diag")
 except Exception:
     pass
 

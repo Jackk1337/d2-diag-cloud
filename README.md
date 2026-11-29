@@ -75,9 +75,13 @@ bash apps/connector/build_binary.sh # → apps/connector/dist/d2connector  (this
 ./apps/connector/dist/d2connector serve --mock --open
 ```
 Cross-OS binaries (`.exe` / macOS / Linux) build in CI — `.github/workflows/build.yml` runs
-the same on `windows/macos/ubuntu` runners on a `v*` tag (artifacts attached). To make a
-binary that can talk to the car, install `d2diag` before building (see the commented step in
-the workflow / build script).
+on `windows/macos/ubuntu` runners on a `v*` tag, **bundles the d2diag live stack (car-ready)**,
+and attaches the binaries + SHA256 sums to a GitHub Release:
+```bash
+git tag v0.1.0 && git push --tags
+```
+The binaries are unsigned by default; see **[DISTRIBUTING.md](DISTRIBUTING.md)** for how users
+run them per-OS and how to add macOS notarization / Windows code-signing.
 
 ## Scope
 Local-first v1. Modules: **TD5** (full) + **SLABS** (full) live data + service tests; **BCU**
