@@ -11,6 +11,7 @@ dependencies = []  # stdlib only for mock/serve; d2diag is optional (live path)
 [project.optional-dependencies]
 live = ["d2diag"]
 dev = ["pytest>=7"]
+build = ["pyinstaller>=6"]
 
 [project.scripts]
 d2connector = "d2connector.cli:main"

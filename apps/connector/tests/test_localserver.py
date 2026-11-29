@@ -11,7 +11,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from d2connector.store import Store
 from d2connector.localserver import LocalServer
-from d2connector.sources import MockSource
 
 
 def test_store_crud():
@@ -42,7 +41,7 @@ def _post(url, body):
 
 def test_localserver_endpoints():
     with tempfile.TemporaryDirectory() as d:
-        app = LocalServer(MockSource(), Store(Path(d)), web_dir=None, device_name="test-box")
+        app = LocalServer(mock=True, serial_port="auto", store=Store(Path(d)), web_dir=None, device_name="test-box")
         srv = app.serve("127.0.0.1", 0)
         port = srv.server_address[1]
         threading.Thread(target=srv.serve_forever, daemon=True).start()

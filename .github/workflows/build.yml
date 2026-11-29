@@ -1,0 +1,50 @@
+name: build
+
+# Builds the single-file connector binary (bundling the web UI) for all three desktop
+# OSes. Runs on a version tag or manually. Artifacts are mock/serve-capable out of the box;
+# for the live K-line path, install d2diag in the build (see the commented step).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  binary:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: d2connector-linux
+          - os: macos-latest
+            artifact: d2connector-macos
+          - os: windows-latest
+            artifact: d2connector-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build # builds packages/shared + apps/web → apps/web/dist
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      # For a car-ready (live) binary, also install the K-line stack:
+      # - run: pip install "d2diag @ git+https://github.com/JakeRoadside/discovery2-diag"
+
+      - name: Build binary
+        working-directory: apps/connector
+        run: pyinstaller --clean -y d2connector.spec
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            apps/connector/dist/d2connector
+            apps/connector/dist/d2connector.exe
+          if-no-files-found: ignore

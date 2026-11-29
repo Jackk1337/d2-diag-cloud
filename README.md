@@ -66,9 +66,18 @@ Local data (vehicles, sessions, fault history, logs) is stored per-OS:
 | `npm test` | web + shared tests (Vitest) |
 | `python3 apps/connector/tests/test_*.py` | connector tests |
 
-## Packaging (later)
-`pyinstaller -F -n d2connector apps/connector/d2connector/__main__.py` per OS (CI matrix) →
-a single `.exe` / mac / linux binary that bundles the UI and needs no Python install.
+## Packaging → double-click binary
+A PyInstaller spec bundles the connector **and** the built web UI into one file (no Python
+install needed by the end user):
+```bash
+npm run build                       # build the UI first
+bash apps/connector/build_binary.sh # → apps/connector/dist/d2connector  (this OS)
+./apps/connector/dist/d2connector serve --mock --open
+```
+Cross-OS binaries (`.exe` / macOS / Linux) build in CI — `.github/workflows/build.yml` runs
+the same on `windows/macos/ubuntu` runners on a `v*` tag (artifacts attached). To make a
+binary that can talk to the car, install `d2diag` before building (see the commented step in
+the workflow / build script).
 
 ## Scope
 Local-first v1. Modules: **TD5** (full) + **SLABS** (full) live data + service tests; **BCU**

@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 
 from . import __version__
 from .safety import SafetyGate
-from .sources import Source
+from .sources import Source, make_source
 from .store import Store
 
 CONTENT_TYPES = {
@@ -30,15 +30,24 @@ CONTENT_TYPES = {
 
 
 class LocalServer:
-    def __init__(self, source: Source, store: Store, web_dir: Optional[Path], device_name: str, interval: float = 0.5) -> None:
-        self.source = source
+    def __init__(
+        self,
+        mock: bool,
+        serial_port: str,
+        store: Store,
+        web_dir: Optional[Path],
+        device_name: str,
+        interval: float = 0.5,
+    ) -> None:
+        self._serial_port = serial_port
+        self.source: Source = make_source(mock, serial_port)
         self.store = store
         self.web_dir = web_dir
         self.device_name = device_name
         self.interval = interval
         self.gate = SafetyGate()
         self.lock = threading.Lock()  # serialize all source access
-        self.latest: Dict[str, Any] = source.poll()
+        self.latest: Dict[str, Any] = self.source.poll()
         self._active_session: Optional[Dict[str, Any]] = None
 
     # ---- background poller ----
@@ -69,6 +78,8 @@ class LocalServer:
         params = cmd.get("params") or {}
         with self.lock:
             try:
+                if action == "set_mode":
+                    return self._switch_mode(str(params.get("mode", self.source.mode)))
                 if action == "start_logging":
                     return self._start_logging()
                 if action == "stop_logging":
@@ -76,6 +87,20 @@ class LocalServer:
                 return self.source.command(action, params)
             except Exception as e:
                 return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    def _switch_mode(self, mode: str) -> Dict[str, Any]:
+        """Swap the live source between mock and the K-line, preserving the module."""
+        if mode == self.source.mode:
+            return {"ok": True, "message": f"mode -> {mode}"}
+        module = self.source.module
+        self.source = make_source(mode == "mock", self._serial_port)
+        if module != self.source.module:
+            try:
+                self.source.command("select_module", {"module": module})
+            except Exception:
+                pass
+        self.latest = self.source.poll()
+        return {"ok": True, "message": f"mode -> {mode}"}
 
     def _start_logging(self) -> Dict[str, Any]:
         self.source.command("start_logging", None)
