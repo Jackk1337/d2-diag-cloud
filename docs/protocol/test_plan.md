@@ -193,7 +193,11 @@ Log `21 43` + TD5 road speed (`21 0D`, km/h) at 0, 30 and 60 km/h steady → fit
 The Nanocom's firmware command script (open-lr-diag `data/firmware/`) reads TD5 LIDs the app
 doesn't yet: `21 1E` + `21 36` (switch bit-fields — T-08), `21 3D` (feature/config — T-09),
 `21 20/24/32` (identity), `21 37/38` (unknown). All read-only. Read each with ignition on,
-note the bytes, and correlate `1E`/`36` bits by toggling switches (brake, clutch, A/C, etc.).
+note the bytes, and confirm the bit order. **Firmware names the 12 switches** (open-lr-diag
+td5.json `switches`): proposed `21 1E` bits 0..7 = BRAKE 1, BRAKE 2, CLUTCH, TRANSFER RATIO,
+GEAR BOX, CRUISE CONTROL, CRUISE RESUME, SET ACCELERATE; `21 36` bits 0..3 = AC CLUTCH
+REQUEST, AC CLUTCH DRIVE, AC FAN REQUEST, AC FAN DRIVE. Toggle each (press brake, clutch,
+A/C on, select Drive, etc.) and record which byte/bit flips to lock the mapping.
 
 #### T-28 `[idle]` — Confirm TD5 output IDs `30 A1..C1`
 Firmware sends `30 <id> ff` for outputs `A1 A2 A3 A4 B3 B7 BA BD BE C0 C1` (BD/BE with PWM
