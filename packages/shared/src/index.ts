@@ -2,6 +2,7 @@ export * from "./types.js";
 export * from "./catalog.js";
 export * from "./mock.js";
 export * from "./pcodes.js";
+export * from "./vehicle.js";
 
 import { STALE_MS, type Snapshot } from "./types.js";
 

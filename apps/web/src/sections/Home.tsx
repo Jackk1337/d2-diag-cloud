@@ -3,6 +3,7 @@ import { MODULE_LABELS, type ModuleKey } from "@d2/shared";
 import { useLive } from "../live";
 import { ConnectCta, type View } from "../components/Shell";
 import { Badge, Card } from "../components/common";
+import { ModulesOverview } from "../components/ModulesOverview";
 import { IconAlert, IconGauge, IconWrench, IconRecord } from "../icons";
 
 type IconC = ComponentType<{ size?: number }>;
@@ -48,6 +49,8 @@ export function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
           </button>
         ))}
       </div>
+
+      <ModulesOverview />
     </div>
   );
 }
