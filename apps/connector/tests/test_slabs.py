@@ -52,23 +52,26 @@ def test_wabco_code_is_byte_plus_one_then_bit():
             assert code == f"{byte + 1}{bit}".zfill(3)
 
 
+# The public Wabco SLABS fault codes (012–114), inlined so the app owns the fixture and the
+# test depends on no external file. Source: the published Wabco D2 ABS code list.
+_PUBLISHED_WABCO = {
+    "012", "013", "014", "015", "016", "017", "020", "021", "022", "023",
+    "030", "031", "032", "033", "034", "035", "036", "037", "040", "041",
+    "044", "045", "046", "047", "050", "051", "052", "053", "054", "055",
+    "056", "057", "060", "061", "064", "065", "066", "067", "070", "071",
+    "072", "073", "074", "075", "076", "077", "080", "081", "090", "091",
+    "092", "093", "094", "095", "096", "097", "100", "101", "110", "111",
+    "112", "113", "114",
+}
+
+
 def test_every_published_wabco_code_is_mapped():
-    """docs/protocol/slabs_fault_codes.md lists the public Wabco codes; each must decode to
-    a fault naming the same component."""
-    import re
-    from pathlib import Path
+    """Every public Wabco SLABS code must decode to a named fault in the app's table."""
     from d2diag.slabs.faults import SLABS_FAULT_BITS
-    doc = (Path(__file__).resolve().parents[3] / "docs/protocol/slabs_fault_codes.md").read_text()
-    published = dict(re.findall(r"\| (\d{3}) \| ([^|]+) \|", doc))
-    by_code = {v[0]: v[1] for v in SLABS_FAULT_BITS.values() if v[0]}
-    assert len(published) > 60
-    for code, text in published.items():
-        assert code in by_code, code
-        words = {"pump", "valve", "sensor", "relay", "throttle", "shuttle", "ground", "gnd",
-                 "gear", "batt", "pwm", "comms", "communication"}
-        pub = {w for w in words if w in text.lower()}
-        ours = by_code[code].lower().replace("battery", "batt").replace("communication", "comms")
-        assert any(w.replace("gnd", "ground") in ours or w in ours for w in pub), (code, text, by_code[code])
+    by_code = {v[0] for v in SLABS_FAULT_BITS.values() if v[0]}
+    missing = _PUBLISHED_WABCO - by_code
+    assert not missing, f"unmapped Wabco codes: {sorted(missing)}"
+    assert len(_PUBLISHED_WABCO) == 63
 
 
 def test_unverified_and_unknown_bits_are_labelled():

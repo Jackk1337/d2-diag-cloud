@@ -63,9 +63,15 @@ Serial ports belong to the `dialout` group. If the wizard says so, run
 ```
 apps/web/          React + TS + Vite + Tailwind UI
 apps/connector/    Python local server (serves UI + /api) + d2diag K-line stack; PyInstaller target
-docs/protocol/     K-line protocol notes, captures, test plan (from discovery2-diag)
 packages/shared/   TS data contract + mock generator
 ```
+
+## Standalone
+This repo is **self-contained**: it builds and runs with only `pyserial` (no other repo is
+imported, read, or checked out — the K-line stack is vendored in `apps/connector/d2diag`). The
+reverse-engineering of the Nanocom handheld is a separate workflow in its own repos; what's
+learned there is applied here by hand, never depended on. The car-protocol / RE notes live in
+the **open-lr-diag** database repo.
 Local data (vehicles, sessions, fault history, logs) is stored per-OS:
 `%APPDATA%\d2diag` (Windows) · `~/Library/Application Support/d2diag` (macOS) ·
 `~/.local/share/d2diag` (Linux).
@@ -104,6 +110,7 @@ read-only; ACE/autobox/airbag fault-read experimental. Not included: a cloud/API
 the BCU EKA (Valeo seed→key still unknown), and prebuilt binaries (planned).
 
 ## Credits
-The K-line / KWP2000 stack (`apps/connector/d2diag`) and the protocol notes in `docs/protocol`
-come from the MIT-licensed [discovery2-diag](https://github.com/Leijoma/discovery2-diag) by
-leijoma and contributors. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+The K-line / KWP2000 stack (`apps/connector/d2diag`) comes from the MIT-licensed
+[discovery2-diag](https://github.com/Leijoma/discovery2-diag) by leijoma and contributors.
+See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The car-protocol and reverse-engineering
+notes live in the separate **open-lr-diag** database repo.
