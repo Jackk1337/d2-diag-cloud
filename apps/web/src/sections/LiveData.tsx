@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FIELDS_BY_MODULE, type ModuleKey, type SignalStatus } from "@d2/shared";
+import { FIELDS_BY_MODULE, TD5_SWITCH_NAMES, type ModuleKey, type SignalStatus } from "@d2/shared";
 import { useLive } from "../live";
 import { useSettings } from "../settings";
 import { convert, formatValue } from "../units";
 import { Badge, Button, Card, EmptyState } from "../components/common";
+import { SwitchPanel } from "../components/SwitchPanel";
 import { MultiChart, seriesColor, type Series } from "../components/MultiChart";
 import { IconDownload, IconRecord } from "../icons";
 import { useToast } from "../components/Toast";
@@ -122,7 +123,10 @@ export function LiveData() {
     toast.ok(`Exported ${rows.length} rows`);
   };
 
-  const signals = snapshot ? Object.entries(snapshot.signals) : [];
+  // switches render in their own panel (motor module), not as tiles in the main grid
+  const signals = snapshot
+    ? Object.entries(snapshot.signals).filter(([name]) => !TD5_SWITCH_NAMES.has(name))
+    : [];
   if (connection === "offline" || !snapshot) {
     return <EmptyState title="No live data" hint="The connector is offline. Start it and select LIVE or MOCK." />;
   }
@@ -158,6 +162,8 @@ export function LiveData() {
       <Card className="mb-4 p-4">
         <MultiChart series={series} />
       </Card>
+
+      {module === "motor" && <SwitchPanel signals={snapshot.signals} />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {signals.map(([name, sv]) => {

@@ -4,7 +4,7 @@
  * (and tests) all render the same thing. Deterministic given (module, tick).
  */
 import type { Snapshot, SignalValue, ModuleKey, SignalStatus, Mode } from "./types.js";
-import { FIELDS_BY_MODULE } from "./catalog.js";
+import { FIELDS_BY_MODULE, TD5_SWITCHES } from "./catalog.js";
 
 function statusFor(value: number, limits: [number, number] | null | undefined): SignalStatus {
   if (!limits) return null;
@@ -57,6 +57,18 @@ function td5Signals(tick: number): Record<string, SignalValue> {
     balance_4: mk("balance_4", jitter(tick, 24) * 6),
     balance_5: mk("balance_5", jitter(tick, 25) * 6),
     fuel_rate: mk("fuel_rate", (load ? 3.2 : 0.9) + jitter(tick, 26) * 0.1),
+    // switch inputs (21 1E/36) — candidate bits; a few toggle so the panel is visibly live
+    ...Object.fromEntries(
+      TD5_SWITCHES.map((sw, i) => {
+        const on =
+          sw.name === "gearbox_pos" ? true :
+          sw.name === "brake_1" ? tick % 8 < 3 :
+          sw.name === "clutch" ? tick % 12 < 2 :
+          sw.name === "ac_fan_req" || sw.name === "ac_fan_drive" ? load === 1 :
+          (tick + i) % 20 === 0;
+        return [sw.name, sig(on ? 1 : 0, "", null, "kandidat")];
+      }),
+    ),
   };
 }
 

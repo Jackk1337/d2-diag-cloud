@@ -91,6 +91,14 @@ def _td5_signals(tick: int) -> Dict[str, Dict[str, Any]]:
     }
     et = _sig(150.0, "°C", "suspect", "kandidat")
     out["ext_temp"] = et
+    # Switch inputs (21 1E/36) — candidate bits. A few toggle so the panel is visibly live.
+    switches = ["brake_1", "brake_2", "clutch", "transfer_ratio", "gearbox_pos",
+                "cruise_control", "cruise_resume", "set_accelerate",
+                "ac_clutch_req", "ac_clutch_drive", "ac_fan_req", "ac_fan_drive"]
+    on = {"brake_1": tick % 8 < 3, "clutch": tick % 12 < 2, "ac_fan_req": load == 1,
+          "ac_fan_drive": load == 1, "gearbox_pos": True}
+    for name in switches:
+        out[name] = _sig(1.0 if on.get(name, False) else 0.0, "", None, "kandidat")
     return out
 
 

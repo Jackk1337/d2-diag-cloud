@@ -369,5 +369,209 @@
     "unit": "raw",
     "confidence": "kandidat",
     "source": "21 1C@4 = PHYSICAL MAF sensor (hot-film, 3-wire). Faulted on RDL016 (reads 0/stuck) — logged RAW to confirm whether it EVER responds to airflow, vs the 1D@4 MODELLED air mass. Separate upstream IAT feeds the model. 2026-08-29."
+  },
+  {
+    "name": "brake_1",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 0,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "brake_2",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 1,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "clutch",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 2,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "transfer_ratio",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 3,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "LOW",
+      "1": "HIGH"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "gearbox_pos",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 4,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "P/N",
+      "1": "DRIVE"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "cruise_control",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 5,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "cruise_resume",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 6,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "set_accelerate",
+    "lid": "1E",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 7,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "ac_clutch_req",
+    "lid": "36",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 0,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "ac_clutch_drive",
+    "lid": "36",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 1,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "ac_fan_req",
+    "lid": "36",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 2,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
+  },
+  {
+    "name": "ac_fan_drive",
+    "lid": "36",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 3,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "states": {
+      "0": "OFF",
+      "1": "ON"
+    },
+    "source": "firmware (open-lr-diag T-27): 12 TD5 input switches named by the Nanocom firmware; bit order proposed, NOT car-confirmed."
   }
 ]

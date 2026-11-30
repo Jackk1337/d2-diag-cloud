@@ -58,12 +58,36 @@ _SPEC_LIMITS = {
 }
 
 
+# Switch inputs added on top of the frozen analog literal (21 1E/36 bit-fields, firmware T-27).
+_SWITCHES = {
+    "brake_1", "brake_2", "clutch", "transfer_ratio", "gearbox_pos",
+    "cruise_control", "cruise_resume", "set_accelerate",
+    "ac_clutch_req", "ac_clutch_drive", "ac_fan_req", "ac_fan_drive",
+}
+
+
 def test_td5_store_reproduces_literal_exactly():
     loaded = {s.name: s for s in load_signals("td5")}
-    assert set(loaded) == {r[0] for r in _SPEC}
+    # the frozen analog literal must still reproduce exactly; the only additions are switches
+    assert set(loaded) == {r[0] for r in _SPEC} | _SWITCHES
     for name, lid, off, kind, scale, bias, unit in _SPEC:
         s = loaded[name]
         assert (s.lid, s.offset, s.kind, s.scale, s.bias, s.unit) == (lid, off, kind, scale, bias, unit), name
+
+
+def test_td5_switch_inputs_are_candidate_bits():
+    from d2diag.td5.identifiers import decode_lid
+    loaded = {s.name: s for s in load_signals("td5")}
+    assert _SWITCHES <= set(loaded)
+    for name in _SWITCHES:
+        s = loaded[name]
+        assert s.kind == "bit" and s.lid in (0x1E, 0x36) and s.confidence == "kandidat", name
+        assert s.states, name
+    # 21 1E byte0 = 0b10010101 → brake_1, clutch, gearbox_pos, set_accelerate set
+    r = decode_lid(0x1E, bytes([0b10010101]))
+    assert r["brake_1"] == 1.0 and r["clutch"] == 1.0 and r["gearbox_pos"] == 1.0
+    assert r["brake_2"] == 0.0 and r["cruise_control"] == 0.0
+    assert loaded["gearbox_pos"].decode_named(bytes([0b10000]))  == "DRIVE"
 
 
 def test_td5_store_limits_match_literal():
@@ -74,7 +98,7 @@ def test_td5_store_limits_match_literal():
 def test_identifiers_public_api_intact():
     # Downstream importers (sources/decoder/td5) rely on these names.
     from d2diag.td5.identifiers import BY_NAME, LIDS, LIMITS, SIGNALS, decode_lid
-    assert len(SIGNALS) == len(_SPEC)
+    assert len(SIGNALS) == len(_SPEC) + len(_SWITCHES)
     assert BY_NAME["rpm"].lid == 0x09
     assert 0x1A in LIDS
     assert LIMITS["battery"] == (11.5, 15.5)

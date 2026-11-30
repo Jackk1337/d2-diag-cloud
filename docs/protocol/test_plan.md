@@ -196,8 +196,7 @@ doesn't yet: `21 1E` + `21 36` (switch bit-fields — T-08), `21 3D` (feature/co
 note the bytes, and confirm the bit order. **Firmware names the 12 switches** (open-lr-diag
 td5.json `switches`): proposed `21 1E` bits 0..7 = BRAKE 1, BRAKE 2, CLUTCH, TRANSFER RATIO,
 GEAR BOX, CRUISE CONTROL, CRUISE RESUME, SET ACCELERATE; `21 36` bits 0..3 = AC CLUTCH
-REQUEST, AC CLUTCH DRIVE, AC FAN REQUEST, AC FAN DRIVE. Toggle each (press brake, clutch,
-A/C on, select Drive, etc.) and record which byte/bit flips to lock the mapping.
+REQUEST, AC CLUTCH DRIVE, AC FAN REQUEST, AC FAN DRIVE. Toggle each (press brake, clutch, A/C on, select Drive, etc.) and record which byte/bit flips to lock the mapping. The app's **Live Data → Switch inputs** panel (motor module) shows these live as ON/OFF chips (marked unconfirmed) — watch which chip flips.
 
 #### T-28 `[idle]` — Confirm TD5 output IDs `30 A1..C1`
 Firmware sends `30 <id> ff` for outputs `A1 A2 A3 A4 B3 B7 BA BD BE C0 C1` (BD/BE with PWM

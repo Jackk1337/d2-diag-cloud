@@ -115,7 +115,42 @@ export const TD5_FIELDS: FieldMeta[] = [
   { name: "balance_4", unit: "", c: "belagt", limits: [-12, 12], label: "Cyl 4 balance" },
   { name: "balance_5", unit: "", c: "belagt", limits: [-12, 12], label: "Cyl 5 balance" },
   { name: "fuel_rate", unit: "L/h", c: "kandidat", limits: null, label: "Fuel rate" },
+  // labels for signals already in the store (td5.json) that were missing here
+  { name: "maf_sensor", unit: "raw", c: "kandidat", limits: null, label: "MAF sensor (raw)" },
+  { name: "egr_modulator", unit: "%", c: "kandidat", limits: [0, 100], label: "EGR modulator" },
+  { name: "wastegate_modulator", unit: "%", c: "kandidat", limits: [0, 100], label: "Wastegate mod." },
+  { name: "ambient_press_2", unit: "bar", c: "belagt", limits: [0.8, 1.1], label: "Ambient press 2" },
 ];
+
+/**
+ * TD5 input switches read from `21 1E` / `21 36` (bit-fields). Names come from the Nanocom
+ * firmware; the bit order is proposed, not yet car-confirmed (test plan T-27). The UI shows
+ * them in a dedicated panel with an "unconfirmed" banner, and maps the raw 0/1 to these labels.
+ */
+export interface Td5Switch {
+  name: string;
+  label: string;
+  off: string;
+  on: string;
+}
+
+export const TD5_SWITCHES: Td5Switch[] = [
+  { name: "brake_1", label: "Brake switch 1", off: "OFF", on: "ON" },
+  { name: "brake_2", label: "Brake switch 2", off: "OFF", on: "ON" },
+  { name: "clutch", label: "Clutch", off: "OFF", on: "ON" },
+  { name: "transfer_ratio", label: "Transfer ratio", off: "LOW", on: "HIGH" },
+  { name: "gearbox_pos", label: "Gearbox", off: "P/N", on: "DRIVE" },
+  { name: "cruise_control", label: "Cruise control", off: "OFF", on: "ON" },
+  { name: "cruise_resume", label: "Cruise resume", off: "OFF", on: "ON" },
+  { name: "set_accelerate", label: "Set / accelerate", off: "OFF", on: "ON" },
+  { name: "ac_clutch_req", label: "A/C clutch request", off: "OFF", on: "ON" },
+  { name: "ac_clutch_drive", label: "A/C clutch drive", off: "OFF", on: "ON" },
+  { name: "ac_fan_req", label: "A/C fan request", off: "OFF", on: "ON" },
+  { name: "ac_fan_drive", label: "A/C fan drive", off: "OFF", on: "ON" },
+];
+
+/** Names of the switch signals (to filter them out of the main live-data grid). */
+export const TD5_SWITCH_NAMES: ReadonlySet<string> = new Set(TD5_SWITCHES.map((s) => s.name));
 
 export const SLABS_FIELDS: FieldMeta[] = [
   { name: "height_left_mm", unit: "mm", c: "belagt", limits: null, label: "Ride height L" },
