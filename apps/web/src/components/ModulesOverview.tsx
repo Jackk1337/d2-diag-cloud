@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { VEHICLE_MODULES, SUPPORT_META } from "@d2/shared";
+import { VEHICLE_MODULES, SUPPORT_META, CAP_META } from "@d2/shared";
 import { Badge, Card } from "./common";
 
 /**
@@ -19,6 +19,8 @@ export function ModulesOverview() {
         {VEHICLE_MODULES.map((m) => {
           const s = SUPPORT_META[m.support];
           const fields = m.knownFields ?? [];
+          const caps = m.capabilities ?? [];
+          const expandable = fields.length > 0 || caps.length > 0;
           const isOpen = open === m.key;
           return (
             <Card key={m.key} className="p-4">
@@ -30,21 +32,40 @@ export function ModulesOverview() {
                 <Badge tone={s.tone}>{s.label}</Badge>
               </div>
               <p className="mt-2 text-sm text-ink-dim">{m.note}</p>
-              {fields.length > 0 && (
+              {expandable && (
                 <>
                   <button
                     onClick={() => setOpen(isOpen ? null : m.key)}
                     aria-expanded={isOpen}
                     className="mt-2 text-xs font-semibold text-info"
                   >
-                    {isOpen ? "Hide fields" : `Known fields (${fields.length})`}
+                    {isOpen ? "Hide details" : caps.length > 0 ? "Capabilities" : `Known fields (${fields.length})`}
                   </button>
                   {isOpen && (
-                    <ul className="mt-1 list-inside list-disc text-xs text-ink-dim">
-                      {fields.map((f) => (
-                        <li key={f}>{f}</li>
-                      ))}
-                    </ul>
+                    <div className="mt-2 space-y-2">
+                      {caps.map((c) => {
+                        const cm = CAP_META[c.status];
+                        return (
+                          <div key={c.name} className="rounded-lg bg-surface-2 p-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold">{c.name}</span>
+                              <Badge tone={cm.tone}>{cm.label}</Badge>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-ink-dim">{c.note}</p>
+                          </div>
+                        );
+                      })}
+                      {fields.length > 0 && (
+                        <div>
+                          <div className="text-[11px] font-bold uppercase tracking-wide text-ink-dim">Known fields</div>
+                          <ul className="mt-1 list-inside list-disc text-xs text-ink-dim">
+                            {fields.map((f) => (
+                              <li key={f}>{f}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </>
               )}

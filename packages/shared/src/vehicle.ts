@@ -6,6 +6,16 @@
  */
 export type ModuleSupport = "live" | "readonly" | "reference";
 
+/** How close a specific capability is, and what it's waiting on. */
+export type CapabilityStatus = "available" | "capture" | "locked";
+
+export interface Capability {
+  name: string;
+  status: CapabilityStatus;
+  /** What it does and/or what unlocks it. */
+  note: string;
+}
+
 export interface VehicleModule {
   key: string;
   label: string;
@@ -15,12 +25,20 @@ export interface VehicleModule {
   note: string;
   /** Representative field names the module exposes (for read-only / reference modules). */
   knownFields?: string[];
+  /** Specific capabilities and how far each one is (for the roadmap view). */
+  capabilities?: Capability[];
 }
 
 export const SUPPORT_META: Record<ModuleSupport, { label: string; tone: "ok" | "info" | "warn" }> = {
   live: { label: "Live", tone: "ok" },
   readonly: { label: "Read-only", tone: "info" },
   reference: { label: "Needs capture", tone: "warn" },
+};
+
+export const CAP_META: Record<CapabilityStatus, { label: string; tone: "ok" | "warn" | "danger" }> = {
+  available: { label: "In app", tone: "ok" },
+  capture: { label: "Needs car capture", tone: "warn" },
+  locked: { label: "Needs security unlock", tone: "danger" },
 };
 
 export const VEHICLE_MODULES: VehicleModule[] = [
@@ -37,14 +55,27 @@ export const VEHICLE_MODULES: VehicleModule[] = [
     system: "Wabco",
     support: "live",
     note: "Full support: live data, fault read/clear, actuator tests, guided ABS bleed.",
+    capabilities: [
+      { name: "Air compressor test", status: "available", note: "Momentary actuator test (Service Items)." },
+      { name: "Raise / lower corners, valve tests", status: "available", note: "Actuator tests (Service Items)." },
+      { name: "Ride-height calibration (Store heights)", status: "capture", note: "Routine known; its exact command ID needs one reference-tool capture." },
+      { name: "Disable self-levelling (Transit mode)", status: "locked", note: "Persistent config — set via the BCU, behind the Valeo security unlock." },
+    ],
   },
   {
     key: "bcu",
     label: "Body / Immobiliser (BCU)",
     system: "Valeo",
     support: "readonly",
-    note: "Reads work; writes and EKA need the Valeo seed→key (not yet solved).",
+    note: "Reads work; writes, keys and EKA need the Valeo seed→key (not yet solved).",
     knownFields: ["Door / key / switch inputs", "Market & config settings", "Immobiliser state"],
+    capabilities: [
+      { name: "Key count & programming (up to 4 keys)", status: "locked", note: "The BCU holds up to 4 key codes. Reading the count and adding/syncing keys is behind the Valeo security unlock." },
+      { name: "Immobiliser state & EKA code", status: "locked", note: "Emergency Key Access code and immobiliser functions — behind the security unlock." },
+      { name: "Disable self-levelling / change config", status: "locked", note: "Transit mode and market/feature flags are config writes — behind the security unlock." },
+      { name: "Door / key / switch inputs (live)", status: "capture", note: "Reads are proven; which byte/bit is which input needs one car capture to bind." },
+      { name: "Read config settings", status: "capture", note: "Read frames known; field decode needs one car capture." },
+    ],
   },
   {
     key: "airbag",

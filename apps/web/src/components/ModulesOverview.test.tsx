@@ -15,7 +15,15 @@ test("lists every vehicle module with a support badge", () => {
 
 test("a reference module expands to show its known fields", () => {
   render(<ModulesOverview />);
-  // BCU is the only module with exactly 3 known fields → unambiguous toggle
-  fireEvent.click(screen.getByText("Known fields (3)"));
-  expect(screen.getByText("Immobiliser state")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("Known fields (6)")[0]!); // ACE (first of the two 6-field modules)
+  expect(screen.getAllByText(/lateral accelerometer/i).length).toBeGreaterThan(0);
+});
+
+test("BCU expands to show capabilities with their lock status", () => {
+  render(<ModulesOverview />);
+  // SLABS + BCU both have capabilities; BCU is the second "Capabilities" toggle
+  fireEvent.click(screen.getAllByText("Capabilities")[1]!);
+  expect(screen.getByText(/up to 4 keys/i)).toBeInTheDocument();
+  expect(screen.getAllByText("Needs security unlock").length).toBeGreaterThan(0);
+  expect(screen.getByText("Immobiliser state")).toBeInTheDocument(); // known field still shown
 });
