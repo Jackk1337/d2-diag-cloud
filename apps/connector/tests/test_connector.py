@@ -37,6 +37,7 @@ def test_safety_rejects_stale_replay_unknown_and_unconfirmed():
     gate = safety.SafetyGate(max_age_s=30)
     now = int(time.time() * 1000)
     # valid control command
+    assert gate.check({"action": "read_identity", "ts": now, "nonce": "ni"})[0]  # read-only control, allowed
     ok, _ = gate.check({"action": "read_all_faults", "ts": now, "nonce": "n1"})
     assert ok
     # replay of same nonce
@@ -64,6 +65,9 @@ def test_mock_source_commands():
     assert src.command("set_mode", {"mode": "live"})["ok"]
     r = src.command("read_all_faults", None)
     assert r["ok"] and len(r["report"]) == 6
+    src.command("select_module", {"module": "motor"})
+    ident = src.command("read_identity", None)
+    assert ident["ok"] and ident["identity"]["homologation"] == "SUTDP008"
     assert src.command("clear_faults", None)["ok"]
     assert src.command("start_logging", None)["ok"] and src.recording is True
     assert src.command("stop_logging", None)["ok"] and src.recording is False

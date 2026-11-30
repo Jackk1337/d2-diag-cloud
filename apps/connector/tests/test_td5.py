@@ -27,3 +27,11 @@ def test_start_session():
     ecu = FakeKLineEcu({_frame(b"\x10\xa0"): _frame(b"\x50\xa0")})
     with Td5(KWP2000(KLine(ecu))) as td5:
         assert td5.start_session() == b"\xa0"
+
+
+def test_read_homologation_de_doubles():
+    """21 0E returns a doubled-ASCII string; read_homologation takes every other byte."""
+    doubled = bytes(c for ch in b"SUTDP008" for c in (ch, ch))
+    ecu = FakeKLineEcu({_frame(b"\x21\x0e"): _frame(b"\x61\x0e" + doubled)})
+    t = Td5(KWP2000(KLine(ecu), tolerant=True))
+    assert t.read_homologation() == "SUTDP008"

@@ -35,12 +35,47 @@ def test_capture_frames_are_wellformed():
 
 # ---- READ: fault block decoded against the baseline --------------------- #
 def test_decode_logged_fault_block_matches_baseline():
-    # 21 11 before clear: byte3.bit4 + byte10.bit4 = fault 020 (RF sensor) + 027 (shuttle)
+    # 21 11 before clear: byte3.bit4 + byte10.bit4 = Nanocom 020 (RF sensor) + 027 (shuttle)
+    #                                            = Wabco 044 + 114
     block = bytes.fromhex("00 00 00 10 00 00 00 00 00 00 10 00 00 00 00 00".replace(" ", ""))
     faults = decode_fault_block(block)
-    assert any(f.startswith("020:") for f in faults)
-    assert any(f.startswith("027:") for f in faults)
-    assert len(faults) == 2
+    assert faults == [
+        "044: front right wheel speed sensor — output too low (Nanocom 020)",
+        "114: shuttle valve switch — electrical failure (Nanocom 027)",
+    ]
+
+
+def test_wabco_code_is_byte_plus_one_then_bit():
+    from d2diag.slabs.faults import SLABS_FAULT_BITS
+    for (byte, bit), (code, _text, conf) in SLABS_FAULT_BITS.items():
+        if conf != "possible":
+            assert code == f"{byte + 1}{bit}".zfill(3)
+
+
+def test_every_published_wabco_code_is_mapped():
+    """docs/protocol/slabs_fault_codes.md lists the public Wabco codes; each must decode to
+    a fault naming the same component."""
+    import re
+    from pathlib import Path
+    from d2diag.slabs.faults import SLABS_FAULT_BITS
+    doc = (Path(__file__).resolve().parents[3] / "docs/protocol/slabs_fault_codes.md").read_text()
+    published = dict(re.findall(r"\| (\d{3}) \| ([^|]+) \|", doc))
+    by_code = {v[0]: v[1] for v in SLABS_FAULT_BITS.values() if v[0]}
+    assert len(published) > 60
+    for code, text in published.items():
+        assert code in by_code, code
+        words = {"pump", "valve", "sensor", "relay", "throttle", "shuttle", "ground", "gnd",
+                 "gear", "batt", "pwm", "comms", "communication"}
+        pub = {w for w in words if w in text.lower()}
+        ours = by_code[code].lower().replace("battery", "batt").replace("communication", "comms")
+        assert any(w.replace("gnd", "ground") in ours or w in ours for w in pub), (code, text, by_code[code])
+
+
+def test_unverified_and_unknown_bits_are_labelled():
+    from d2diag.slabs.faults import describe_bit
+    assert describe_bit(2, 0) == "030: front right inlet valve — open circuit [unverified]"
+    assert describe_bit(11, 0).startswith("suspension fault (byte 11, bit 0) — possibly: rear left height sensor")
+    assert describe_bit(15, 7) == "unknown SLABS fault (byte 15, bit 7)"
 
 
 def test_read_faults_logged_and_current():

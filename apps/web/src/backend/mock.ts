@@ -237,6 +237,8 @@ export class MockBackend implements DiagBackend {
         this.done(cmd.id!, { ok: true, message: "Fault memory cleared" });
       } else if (a === "read_all_faults") {
         this.done(cmd.id!, { ok: true, report: mockFaultReport() as ModuleFaultRow[] });
+      } else if (a === "read_identity") {
+        this.done(cmd.id!, { ok: true, identity: this.module === "motor" ? { homologation: "SUTDP008" } : {} });
       } else if (a === "start_logging") {
         this.recording = true;
         const s: LoggingSession = {

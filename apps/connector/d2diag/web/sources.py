@@ -322,6 +322,8 @@ class MockDataSource(DataSource):
             self._faults = []
             self._cleared_ticks = 4  # empty for ~4 polls, then the active fault returns
             return {"ok": True, "message": "Fault codes cleared (mock)"}
+        if action == "read_identity":
+            return {"ok": True, "identity": {"homologation": "SUTDP008"}}
         return {"ok": False, "error": f"unknown command: {action}"}
 
     def menu_map(self) -> "list":
@@ -450,6 +452,13 @@ class Td5DataSource(DataSource):
     def command(self, action: str, params: "dict | None" = None) -> "dict":
         if action == "read_block":
             return _read_block_cmd(self._td5, params)
+        if action == "read_identity":
+            if self._td5 is None:
+                return {"ok": False, "error": "not connected to the ECU"}
+            try:
+                return {"ok": True, "identity": {"homologation": self._td5.read_homologation()}}
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         if action == "clear_faults":
             if self._td5 is None:
                 return {"ok": False, "error": "not connected to the ECU"}
@@ -565,8 +574,8 @@ class MockSlabsDataSource(DataSource):
         self._t = 0.0
         self._faults = {
             "loggade": [
-                "020: front right wheel speed sensor — output too low",
-                "027: shuttle valve switch — electrical failure",
+                "044: front right wheel speed sensor — output too low (Nanocom 020)",
+                "114: shuttle valve switch — electrical failure (Nanocom 027)",
             ],
             "aktuella": [],
         }

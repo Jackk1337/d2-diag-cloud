@@ -41,3 +41,12 @@ test("command lifecycle reaches done", async () => {
   });
   expect(reachedDone).toBe(true);
 }, 8000);
+
+test("read_identity returns the TD5 homologation code (mock)", async () => {
+  const b = new MockBackend();
+  const h = await b.sendCommand("dev", "u", "read_identity");
+  await new Promise((r) => setTimeout(r, 1800));
+  let result: { identity?: { homologation?: string } } | undefined;
+  b.watchCommand(h, (c) => (result = c.result as typeof result));
+  expect(result?.identity?.homologation).toBe("SUTDP008");
+});

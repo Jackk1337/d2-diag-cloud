@@ -51,6 +51,8 @@ class MockSource(Source):
             return {"ok": True, "message": "fault memory cleared"}
         if action == "read_all_faults":
             return {"ok": True, "report": contract.mock_fault_report()}
+        if action == "read_identity":
+            return {"ok": True, "identity": {"homologation": "SUTDP008"} if self.module == "motor" else {}}
         if action == "start_logging":
             self.recording = True
             return {"ok": True, "message": "recording started"}

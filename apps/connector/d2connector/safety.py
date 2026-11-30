@@ -19,7 +19,7 @@ ACTUATOR_ACTIONS = {
     "bleed_power_on", "bleed_power_off", "bleed_module",
     "clear_faults",
 }
-CONTROL_ACTIONS = {"set_mode", "select_module", "read_all_faults", "read_block", "start_logging", "stop_logging"}
+CONTROL_ACTIONS = {"set_mode", "select_module", "read_all_faults", "read_identity", "read_block", "start_logging", "stop_logging"}
 
 
 def is_actuator(action: str) -> bool:

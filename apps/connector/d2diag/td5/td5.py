@@ -113,6 +113,23 @@ class Td5(EcuSession):
                 pass
         return out
 
+    # ---- identity ----------------------------------------------------- #
+    def read_homologation(self) -> str:
+        """Read the Td5 homologation / map-variant code (``21 0E``).
+
+        The ECU returns the string **doubled** — every character appears twice
+        (e.g. ``73 73 75 75 …`` → ``SUTDP008``). Decoded by taking every other byte.
+        Proven offline from the Nanocom firmware (open-lr-diag T-21); read-only."""
+        raw = self._kwp.read_local_identifier(0x0E)
+        # Each character is doubled. Walk pairs; stop at the first non-matching pair, which
+        # drops the trailing checksum / padding the tolerant read may append.
+        out = bytearray()
+        for i in range(0, len(raw) - 1, 2):
+            if raw[i] != raw[i + 1] or not (0x20 <= raw[i] < 0x7F):
+                break
+            out.append(raw[i])
+        return out.decode("latin1").strip()
+
     # ---- fault codes -------------------------------------------------- #
     def read_faults_raw(self) -> bytes:
         """Read the Td5's fault status block (raw bytes after ``61 3B``) via 0x21 0x3B.

@@ -35,7 +35,12 @@ test("isStale respects the window", () => {
 });
 
 test("parseFault splits the trailing tag", () => {
-  assert.deepEqual(parseFault("inlet air temp (Current)"), { text: "inlet air temp", kind: "current" });
+  assert.deepEqual(parseFault("inlet air temp (Current)"), { text: "inlet air temp", kind: "current", unverified: false });
+  assert.deepEqual(parseFault("030: front right inlet valve — open circuit [unverified] (Logged)"), {
+    text: "030: front right inlet valve — open circuit",
+    kind: "logged",
+    unverified: true,
+  });
   assert.deepEqual(parseFault("020: sensor (Logged)").kind, "logged");
   assert.equal(parseFault("no tag here").kind, "unknown");
 });

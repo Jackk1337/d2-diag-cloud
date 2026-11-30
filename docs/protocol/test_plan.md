@@ -171,6 +171,35 @@ candidate — do not promote it on plausibility.
 Verify each replies `71 22 20`. If only verifying without bleeding: pulse power_bleed
 on→off, confirm the ack, and do **not** run the full module sequence.
 
+#### T-23 `[key-on]` — Confirm the SLABS fault-bit map (from the firmware)
+`d2diag/slabs/faults.py` now names all 95 SLABS fault bits. Bytes 0–10 follow the Wabco
+code structure (`code = (byte+1)*10 + bit`, matching both car anchors 044/114) and show as
+**unconfirmed** in the app; bytes 11–14 (self-levelling) follow the firmware order only
+and show as "possibly: …". Promote entries as they're seen:
+- **Any fault that appears naturally**: note the app's text + the Nanocom's text for it.
+- **Safe provocation, stationary, ignition on, engine off**: unplug ONE wheel-speed sensor
+  connector → expect `064–067 … electrical failure` (current). Plug back, clear (`14 FF FF`).
+  Same with ONE rear height-sensor connector → expect a byte-11 "height sensor" fault;
+  this tests the self-levelling half. Never provoke valve/pump faults.
+Decision rule: a match moves that bit to `CONFIRMED`; a mismatch means the derivation is
+wrong for that byte. Re-check its whole decade.
+
+#### T-24 `[drive]` — Wheel-speed scale
+The firmware labels the four wheel speeds in **km/h**, but `21 43` reads 124 stationary.
+Log `21 43` + TD5 road speed (`21 0D`, km/h) at 0, 30 and 60 km/h steady → fit
+`raw → km/h` (offset + scale). Then set `unit`/`scale` in `signals/slabs.json`.
+
+#### T-27 `[key-on]` — Read the new TD5 LIDs from the firmware script
+The Nanocom's firmware command script (open-lr-diag `data/firmware/`) reads TD5 LIDs the app
+doesn't yet: `21 1E` + `21 36` (switch bit-fields — T-08), `21 3D` (feature/config — T-09),
+`21 20/24/32` (identity), `21 37/38` (unknown). All read-only. Read each with ignition on,
+note the bytes, and correlate `1E`/`36` bits by toggling switches (brake, clutch, A/C, etc.).
+
+#### T-28 `[idle]` — Confirm TD5 output IDs `30 A1..C1`
+Firmware sends `30 <id> ff` for outputs `A1 A2 A3 A4 B3 B7 BA BD BE C0 C1` (BD/BE with PWM
+params). Each is an actuator test. During a service session, pulse ONE at a time, watch which
+physical output moves, and name it. ⚠️ outputs only with the engine off / safe preconditions.
+
 ### P4 — Other modules
 
 #### T-16 `[key-on]` — BCU: map the read-only auth boundary
@@ -239,6 +268,18 @@ order**:
 #### T-20 — Fault read across all modules
 Per-module checklist with the exact wording to note down:
 `references/fault_read_checklist.md`. Codes go to the sister project.
+
+#### T-25 — SLABS "Store heights" routine
+The firmware has a ride-height calibration (`Store heights` → "Height stored: turn off
+the ignition and…", plus left/right stored height). Sniff the reference tool doing it
+once to capture the `31 <rid>` and the stored-height LID. ⚠️ Only on level ground at the
+correct height: it rewrites the suspension calibration.
+
+#### T-26 — Gearbox (EAT), ACE and V8 addresses
+open-lr-diag has these ECUs' full function lists and live-data names, and 74 V8 P-code
+texts (already in the app's fault descriptions), but not their K-line addresses. Sniff the
+reference tool connecting to each one: the init frame gives the address. That unlocks
+live data and fault reads for them.
 
 ### P6 — Offline `[offline]`
 

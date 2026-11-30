@@ -14,7 +14,7 @@ const SEV_TONE: Record<Severity, "info" | "warn" | "danger"> = {
 };
 
 function FaultCard({ fault }: { fault: string }) {
-  const { text, kind } = parseFault(fault);
+  const { text, kind, unverified } = parseFault(fault);
   const info = enrichFault(text);
   return (
     <div className="rounded-xl border border-border bg-surface-2 p-3">
@@ -27,9 +27,15 @@ function FaultCard({ fault }: { fault: string }) {
         />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">{text}</div>
+          {info.description && <div className="text-xs text-ink-dim">{info.description}</div>}
           <div className="mt-1 flex flex-wrap gap-1.5">
             <Badge tone={kind === "current" ? "danger" : "warn"}>{kind}</Badge>
             <Badge tone={SEV_TONE[info.severity]}>{info.severity}</Badge>
+            {unverified && (
+              <span title="Decoded from the fault-code table but not yet confirmed on a car. Treat the description as very likely, not certain.">
+                <Badge tone="neutral">unconfirmed</Badge>
+              </span>
+            )}
           </div>
           {info.causes.length > 0 && (
             <details className="mt-2">
@@ -63,6 +69,9 @@ export function CodeReading() {
 
   const [report, setReport] = useState<ModuleFaultRow[] | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [homolog, setHomolog] = useState<string | null>(null);
+
+  const module = snapshot?.module ?? "motor";
 
   const busy = state.status === "queued" || state.status === "acked" || state.status === "running";
   const faults = snapshot?.faults ?? [];
@@ -72,6 +81,21 @@ export function CodeReading() {
     const r = await run("clear_faults", undefined, { requireConfirm: true });
     if (r.error) toast.error(r.error);
     else toast.ok("Fault memory cleared");
+  };
+
+  const readIdentity = async () => {
+    const r = await run("read_identity");
+    if (r.error) {
+      toast.error(r.error);
+      return;
+    }
+    const id = r.cmd?.result?.identity as { homologation?: string } | undefined;
+    if (id?.homologation) {
+      setHomolog(id.homologation);
+      toast.ok(`Homologation: ${id.homologation}`);
+    } else {
+      toast.info("No identity available for this module");
+    }
   };
 
   const scanAll = async () => {
@@ -93,11 +117,22 @@ export function CodeReading() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">Current module</h2>
           <div className="flex gap-2">
+            {module === "motor" && (
+              <Button disabled={busy || connection === "offline"} onClick={readIdentity}>
+                {busy && state.action === "read_identity" ? <Spinner /> : "ECU identity"}
+              </Button>
+            )}
             <Button variant="danger" disabled={busy || connection === "offline" || faults.length === 0} onClick={() => setConfirmClear(true)}>
               {busy && state.action === "clear_faults" ? <Spinner /> : "Clear codes"}
             </Button>
           </div>
         </div>
+        {homolog && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+            <span className="text-ink-dim">Homologation / map variant</span>
+            <span className="font-mono font-bold">{homolog}</span>
+          </div>
+        )}
         {connection === "offline" ? (
           <EmptyState title="Connector offline" hint="Start the connector to read codes." />
         ) : faults.length === 0 ? (
@@ -134,7 +169,7 @@ export function CodeReading() {
                 {row.note && <div className="mt-1 text-xs text-ink-dim">{row.note}</div>}
                 {row.faults.map((f, i) => (
                   <div key={i} className="mt-1 text-sm text-ink-dim">
-                    • {parseFault(f).text}
+                    • {parseFault(f).text}{parseFault(f).unverified ? " (unconfirmed)" : ""}
                   </div>
                 ))}
                 {row.error && <div className="mt-1 text-sm text-danger">{row.error}</div>}

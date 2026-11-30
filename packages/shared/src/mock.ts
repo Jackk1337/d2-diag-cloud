@@ -84,7 +84,7 @@ function slabsSignals(tick: number): Record<string, SignalValue> {
 
 const MOCK_FAULTS: Record<ModuleKey, string[]> = {
   motor: ["inlet air temp. sensor — circuit (Current)"],
-  slabs: ["020: right front wheel speed sensor — output too low (Logged)", "027: pressure switch (Logged)"],
+  slabs: ["044: front right wheel speed sensor — output too low (Nanocom 020) (Logged)", "114: shuttle valve switch — electrical failure (Nanocom 027) (Logged)"],
   bcu: [],
 };
 
