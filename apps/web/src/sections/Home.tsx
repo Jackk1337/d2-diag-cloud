@@ -1,7 +1,7 @@
 import { type ComponentType } from "react";
 import { MODULE_LABELS, type ModuleKey } from "@d2/shared";
 import { useLive } from "../live";
-import type { View } from "../components/Shell";
+import { ConnectCta, type View } from "../components/Shell";
 import { Badge, Card } from "../components/common";
 import { IconAlert, IconGauge, IconWrench, IconRecord } from "../icons";
 
@@ -32,6 +32,8 @@ export function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
         )}
         {connection === "connected" && faultCount === 0 && <Badge tone="ok">No faults</Badge>}
       </div>
+
+      <ConnectCta />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {TILES.map((t) => (

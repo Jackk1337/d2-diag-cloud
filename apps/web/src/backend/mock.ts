@@ -11,6 +11,10 @@ import {
   type FaultHistoryEntry,
   type ModuleFaultRow,
   type Vehicle,
+  type PortList,
+  type ConnectionInfo,
+  type ConnectStep,
+  type ConnectStepId,
 } from "@d2/shared";
 import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
 
@@ -46,6 +50,11 @@ export class MockBackend implements DiagBackend {
 
   /** Test/affordance hooks: simulate the connector dropping offline. */
   online = true;
+  /** Test hooks for the connect wizard: no cable / car not answering. */
+  simulateNoCable = false;
+  simulateNoCar = false;
+  private conn: ConnectionInfo = demoConnection("motor");
+  private connCbs = new Set<(c: ConnectionInfo | null) => void>();
 
   constructor() {
     setInterval(() => this.step(), 500);
@@ -103,6 +112,74 @@ export class MockBackend implements DiagBackend {
   async createPairingCode(): Promise<string> {
     await delay(200);
     return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  /* ---- car connection (simulated) ---- */
+  async listPorts(): Promise<PortList> {
+    await delay(150);
+    const ports = this.simulateNoCable
+      ? []
+      : [{ device: "/dev/ttyUSB0", label: "FTDI FT232R USB UART", chip: "FTDI FT232R", vid: 0x0403, pid: 0x6001,
+           serial: "MOCK01", likely: true, accessible: true, group: "dialout" }];
+    return {
+      ports,
+      recommended: ports[0]?.device ?? null,
+      problem: ports.length ? null : { title: "No diagnostic cable found", hint: "Plug the KKL USB cable into this computer." },
+      platform: "linux",
+      lastPort: null,
+    };
+  }
+  async connect(port: string | null, module: ModuleKey): Promise<{ ok: boolean; error?: string }> {
+    if (this.conn.state === "connecting") return { ok: false, error: "A connection attempt is already running." };
+    this.setConn({ ...demoConnection(module), state: "connecting", port: port ?? "/dev/ttyUSB0" });
+    void this.runConnect(module);
+    return { ok: true };
+  }
+  private async runConnect(module: ModuleKey) {
+    const ids: ConnectStepId[] = ["cable", "open", "power", "module"];
+    const labels: Record<ConnectStepId, string> = {
+      cable: "Find the cable", open: "Open the cable", power: "Cable plugged into the car", module: "Wake the module",
+    };
+    const steps: ConnectStep[] = [];
+    for (const id of ids) {
+      steps.push({ id, label: labels[id], status: "running", detail: null });
+      this.setConn({ ...this.conn, steps: [...steps], progress: id === "module" ? "fast init + unlock" : null });
+      await delay(id === "module" ? 1200 : 350);
+      const fail =
+        (id === "cable" && this.simulateNoCable) || (id === "module" && this.simulateNoCar);
+      if (fail) {
+        steps[steps.length - 1] = { ...steps[steps.length - 1]!, status: "failed" };
+        this.setConn({
+          ...this.conn,
+          state: "failed",
+          steps: [...steps],
+          progress: null,
+          problem:
+            id === "cable"
+              ? { title: "No diagnostic cable found", hint: "Plug the KKL USB cable into this computer." }
+              : { title: "The engine ECU didn't answer", hint: "Turn the ignition ON (position II), then try again." },
+          retryAfter: 0,
+        });
+        return;
+      }
+      steps[steps.length - 1] = { ...steps[steps.length - 1]!, status: "ok" };
+    }
+    this.module = module;
+    this.mode = "live";
+    this.setConn({ ...this.conn, state: "connected", steps: [...steps], progress: null });
+  }
+  async disconnect(): Promise<void> {
+    this.mode = "mock";
+    this.setConn(demoConnection(this.module));
+  }
+  subscribeConnection(cb: (c: ConnectionInfo | null) => void): Unsub {
+    this.connCbs.add(cb);
+    cb(this.conn);
+    return () => this.connCbs.delete(cb);
+  }
+  private setConn(c: ConnectionInfo) {
+    this.conn = c;
+    this.connCbs.forEach((cb) => cb(c));
   }
 
   /* ---- live ---- */
@@ -283,4 +360,8 @@ function saveVehicles(v: Vehicle[]) {
   } catch {
     /* ignore */
   }
+}
+
+function demoConnection(module: ModuleKey): ConnectionInfo {
+  return { state: "demo", module, port: null, steps: [], problem: null, progress: null, retryAfter: 0 };
 }

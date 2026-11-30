@@ -39,9 +39,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyinstaller
-      # Live (car) K-line stack. If discovery2-diag is private, add a token to the URL.
-      - run: pip install "d2diag @ git+https://github.com/JakeRoadside/discovery2-diag"
+      # The K-line stack (d2diag) is in-repo; installing the connector pulls in pyserial.
+      - run: pip install pyinstaller ./apps/connector
+      - name: Test connector
+        working-directory: apps/connector
+        run: pip install pytest && python -m pytest -q
 
       - name: Build binary
         working-directory: apps/connector

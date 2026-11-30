@@ -7,6 +7,9 @@ import {
   type FaultHistoryEntry,
   type ModuleFaultRow,
   type Vehicle,
+  type ModuleKey,
+  type PortList,
+  type ConnectionInfo,
 } from "@d2/shared";
 import type { AuthUser, CommandHandle, DiagBackend, Unsub } from "./types";
 
@@ -58,6 +61,42 @@ export class LocalBackend implements DiagBackend {
   }
   async createPairingCode(): Promise<string> {
     return "local"; // not used locally
+  }
+
+  /* ---- car connection ---- */
+  async listPorts(): Promise<PortList> {
+    const r = await fetch("/api/ports");
+    return (await r.json()) as PortList;
+  }
+  async connect(port: string | null, module: ModuleKey): Promise<{ ok: boolean; error?: string }> {
+    const r = await fetch("/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ port, module }),
+    });
+    return (await r.json()) as { ok: boolean; error?: string };
+  }
+  async disconnect(): Promise<void> {
+    await fetch("/api/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  }
+  subscribeConnection(cb: (c: ConnectionInfo | null) => void): Unsub {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      try {
+        const r = await fetch("/api/connection");
+        if (!stop) cb(r.ok ? ((await r.json()) as ConnectionInfo) : null);
+      } catch {
+        if (!stop) cb(null);
+      }
+      // fast while connecting so the wizard's steps feel live, slow otherwise
+      if (!stop) timer = setTimeout(tick, 400);
+    };
+    tick();
+    return () => {
+      stop = true;
+      if (timer) clearTimeout(timer);
+    };
   }
 
   /* ---- live ---- */

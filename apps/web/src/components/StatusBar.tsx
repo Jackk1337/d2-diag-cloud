@@ -5,6 +5,8 @@ import { useCommand, type Connection } from "../hooks";
 import { Badge, Button, Dot } from "./common";
 import { IconSettings, IconLogout } from "../icons";
 import { useToast } from "./Toast";
+import { useConnect } from "../connect";
+import { IconCar } from "../icons";
 
 const CONN: Record<Connection, { tone: "ok" | "warn" | "danger" | "neutral"; label: string }> = {
   "no-device": { tone: "neutral", label: "No device" },
@@ -26,22 +28,16 @@ export function StatusBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { snapshot, connection, lastUpdate } = useLive();
   const { run } = useCommand();
   const toast = useToast();
+  const { conn: car, openWizard } = useConnect();
+  const carLinked = car?.state === "connected" || car?.state === "lost" || car?.state === "connecting";
 
   const conn = CONN[connection];
   const module = (snapshot?.module ?? "motor") as ModuleKey;
-  const mode = snapshot?.mode ?? "mock";
 
   const setModule = async (m: ModuleKey) => {
     const r = await run("select_module", { module: m });
     if (r.error) toast.error(r.error);
   };
-  const toggleMode = async () => {
-    const next = mode === "live" ? "mock" : "live";
-    const r = await run("set_mode", { mode: next });
-    if (r.error) toast.error(r.error);
-    else toast.ok(`Switched to ${next.toUpperCase()}`);
-  };
-
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2">
       <div className="text-lg font-black tracking-tight">
@@ -105,9 +101,17 @@ export function StatusBar({ onOpenSettings }: { onOpenSettings: () => void }) {
             ))}
           </select>
         )}
-        <button onClick={toggleMode} title="Toggle data source" aria-label={`Data source: ${mode}. Toggle.`}>
-          <Badge tone={mode === "live" ? "ok" : "warn"}>{mode === "live" ? "LIVE" : "MOCK"}</Badge>
-        </button>
+        {carLinked ? (
+          <button onClick={openWizard} title="Car connection" aria-label="Car connection details">
+            <Badge tone={car?.state === "connected" ? "ok" : "warn"}>
+              {car?.state === "connecting" ? "CONNECTING" : car?.state === "lost" ? "RECONNECTING" : "LIVE"}
+            </Badge>
+          </button>
+        ) : (
+          <Button variant="primary" className="flex min-h-10 items-center gap-2 px-3 text-sm" onClick={openWizard}>
+            <IconCar size={18} /> Connect car
+          </Button>
+        )}
         <button
           onClick={onOpenSettings}
           aria-label="Settings"

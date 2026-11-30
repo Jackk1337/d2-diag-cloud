@@ -2,6 +2,8 @@ import { useState, type ComponentType } from "react";
 import { StatusBar } from "./StatusBar";
 import { Settings } from "./Settings";
 import { useLive } from "../live";
+import { ConnectWizard, useConnect } from "../connect";
+import { Button } from "./common";
 import { Home } from "../sections/Home";
 import { LiveData } from "../sections/LiveData";
 import { CodeReading } from "../sections/CodeReading";
@@ -22,11 +24,35 @@ const NAV: Array<{ id: View; label: string; Icon: IconC }> = [
 
 function ConnectionBanner() {
   const { connection, meta } = useLive();
+  const { conn, openWizard } = useConnect();
+  if (connection === "offline") {
+    return (
+      <div className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-center text-sm font-semibold text-danger" role="status">
+        Can't reach D2 Diag on this computer. Start it again (double-click D2 Diag, or run <code>d2connector</code>).
+      </div>
+    );
+  }
+  if (conn?.state === "demo" || conn?.state === "failed") {
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-surface-2 px-4 py-2 text-sm" role="status">
+        <span className="text-ink-dim">Showing <b className="text-ink">demo data</b>. Not connected to a car.</span>
+        <button onClick={openWizard} className="font-semibold text-info">Connect car →</button>
+      </div>
+    );
+  }
+  if (conn?.state === "lost") {
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warn/40 bg-warn/10 px-4 py-2 text-sm text-warn" role="status">
+        <span className="font-semibold">Lost contact with the car, retrying automatically.</span>
+        {conn.problem && <span>{conn.problem.title}.</span>}
+        <button onClick={openWizard} className="font-semibold underline">Help</button>
+      </div>
+    );
+  }
   if (connection === "connected" || connection === "no-device") return null;
   const map = {
-    offline: { tone: "danger", msg: "Connector offline — start the D2 connector on the machine by the car." },
-    connecting: { tone: "warn", msg: "Establishing a session with the module…" },
-    stale: { tone: "warn", msg: `No fresh data${meta?.name ? ` from ${meta.name}` : ""} — the link may have dropped.` },
+    connecting: { tone: "warn", msg: "Waking the module…" },
+    stale: { tone: "warn", msg: `No fresh data${meta?.name ? ` from ${meta.name}` : ""}. The link may have dropped.` },
     error: { tone: "danger", msg: "The module reported a bus error. Re-select the module or retry." },
   } as const;
   const b = map[connection as keyof typeof map];
@@ -35,9 +61,25 @@ function ConnectionBanner() {
   return <div className={`border-b px-4 py-2 text-center text-sm font-semibold ${tone}`} role="status">{b.msg}</div>;
 }
 
+/** Big "Connect car" call-to-action, used on Home while showing demo data. */
+export function ConnectCta() {
+  const { conn, openWizard } = useConnect();
+  if (!conn || (conn.state !== "demo" && conn.state !== "failed")) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-brand/40 bg-brand/10 p-5">
+      <div className="min-w-0 flex-1">
+        <div className="text-lg font-bold">Connect your car</div>
+        <div className="text-sm text-ink-dim">Plug in the K-line cable, turn the key to position II, and we'll do the rest.</div>
+      </div>
+      <Button variant="primary" onClick={openWizard}>Connect car</Button>
+    </div>
+  );
+}
+
 export function Shell() {
   const [view, setView] = useState<View>("home");
   const [showSettings, setShowSettings] = useState(false);
+  const { wizardOpen } = useConnect();
 
   return (
     <div className="flex h-full flex-col">
@@ -86,6 +128,7 @@ export function Shell() {
       </nav>
 
       {showSettings && <Settings onClose={() => setShowSettings(false)} />}
+      {wizardOpen && <ConnectWizard onConnected={() => setView("live")} />}
     </div>
   );
 }

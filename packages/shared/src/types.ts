@@ -222,3 +222,60 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
 export const STALE_MS = 3000;
 /** How long the web app waits for a command to reach `done`/`error` before timing out (ms). */
 export const COMMAND_TIMEOUT_MS = 15000;
+
+/* ---------------- car connection (the "Connect car" wizard) ---------------- */
+
+/** A USB serial port the connector found (GET /api/ports). */
+export interface PortInfo {
+  device: string;
+  label: string;
+  /** Known K-line cable chip (FTDI, CH340, …) — null = unknown USB serial device. */
+  chip: string | null;
+  vid: number | null;
+  pid: number | null;
+  serial: string | null;
+  /** Looks like a K-line cable. */
+  likely: boolean;
+  /** We may open it (Linux: user in the port's group). */
+  accessible: boolean;
+  group: string | null;
+}
+
+/** A plain-English explanation of what went wrong + how to fix it. */
+export interface ConnectionProblem {
+  title: string;
+  hint: string;
+  /** A command to copy/paste, if the fix is one. */
+  command?: string;
+}
+
+export interface PortList {
+  ports: PortInfo[];
+  recommended: string | null;
+  problem: ConnectionProblem | null;
+  platform: "linux" | "mac" | "windows";
+  lastPort: string | null;
+}
+
+export type ConnectStepId = "cable" | "open" | "power" | "module";
+export interface ConnectStep {
+  id: ConnectStepId;
+  label: string;
+  status: "running" | "ok" | "failed";
+  detail: string | null;
+}
+
+/** GET /api/connection. `demo` = showing demo data, no car connected. */
+export interface ConnectionInfo {
+  state: "idle" | "demo" | "connecting" | "connected" | "failed" | "lost";
+  module: ModuleKey;
+  port: string | null;
+  steps: ConnectStep[];
+  problem: ConnectionProblem | null;
+  progress: string | null;
+  /** Seconds to wait before retrying (SLABS needs a quiet bus after a failed wake-up). */
+  retryAfter: number;
+}
+
+/** Modules the connector can connect to live. */
+export const LIVE_MODULES: ModuleKey[] = ["motor", "slabs"];

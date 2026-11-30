@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D2 Diag</title>
+<style>
+/* Astryx neutral theme (facebook/astryx) — embedded as plain CSS variables.
+   Figtree via CDN with a system-font fallback (garage without network → the fallback applies). */
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap");
+:root{
+  --font-base:Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --radius-md:10px; --radius-sm:4px;
+  --bg-surface:#fff; --bg-body:#f1f1f1; --bg-card:#fff; --bg-muted:#f1f1f1;
+  --accent:#262626; --on-accent:#fff;
+  --fg:#171717; --fg2:#525252; --fg-dis:#a3a3a3;
+  --border:#00000014; --border-emph:#d4d4d4;
+  --success:#007004; --error:#a50c25; --warning:#745b00;
+  --bg-red:#facecb; --bd-red:#e6bab8; --ic-red:#89001a;
+  --bg-yellow:#f8da9d; --bd-yellow:#e4c279; --ic-yellow:#584400;
+  --bg-green:#c5e5c0; --bd-green:#b2d1ac; --ic-green:#0c5700;
+  --bg-blue:#c4ddfb; --bd-blue:#b1c9e7; --ic-blue:#00458c;
+}
+:root[data-theme="dark"]{
+  --bg-surface:#262626; --bg-body:#1b1b1b; --bg-card:#1b1b1b; --bg-muted:#1b1b1b;
+  --accent:#ebebeb; --on-accent:#171717;
+  --fg:#fafafa; --fg2:#a3a3a3; --fg-dis:#525252;
+  --border:#ffffff1a; --border-emph:#525252;
+  --success:#9fe59b; --error:#ffc6c1; --warning:#fdcf4f;
+  --bg-red:#ff9e973d; --bd-red:#ff6f6c; --ic-red:#ff9e97;
+  --bg-yellow:#deb4333d; --bd-yellow:#c0990e; --ic-yellow:#deb433;
+  --bg-green:#84c9803d; --bd-green:#69ad67; --ic-green:#84c980;
+  --bg-blue:#9eb7ff3d; --bd-blue:#6d9cfe; --ic-blue:#9eb7ff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg-body)}
+::-webkit-scrollbar{width:0;height:0}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.3}}
+body{font-family:var(--font-base);color:var(--fg);font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+/* height:100dvh = the actual visible area on mobile (100vh counts the area behind
+   the browser's toolbar → the nav ended up below the fold and "scrolled away").
+   100vh first as a fallback for older browsers, dvh wins where it is supported. */
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:900px;margin:0 auto;background:var(--bg-body);overflow:hidden}
+header{display:flex;flex-shrink:0;align-items:center;gap:12px;padding:8px 16px;min-height:56px;background:var(--bg-surface);border-bottom:1px solid var(--border)}
+.htitle{font-size:12px;font-weight:700}
+.hsub{font-size:12px;color:var(--fg-dis)}
+.pill{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--border-emph);background:var(--bg-surface)}
+.pdot{width:8px;height:8px;border-radius:9999px;background:var(--fg-dis)}
+.chip{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface);color:var(--fg);cursor:pointer}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+h2{font-size:20px;line-height:28px;font-weight:700;margin:0}
+.card{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg-card);padding:12px 16px}
+.kicker{font-size:12px;font-weight:600;letter-spacing:.15px;text-transform:uppercase;color:var(--fg2)}
+.btn{min-height:48px;padding:0 16px;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface);color:var(--fg);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.btn.accent{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.btn.rec{border-color:var(--bd-red);color:var(--ic-red)}
+.row{display:flex;align-items:center;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
+.flag{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.3px}
+.flag.ok{background:var(--bg-green);color:var(--ic-green)}
+.flag.exp{background:var(--bg-yellow);color:var(--ic-yellow)}
+.flag.lo,.flag.hi{background:var(--bg-red);color:var(--ic-red)}
+.flag.sus{background:var(--bg-yellow);color:var(--ic-yellow)}
+.ro.sus .ro-val{color:var(--fg-dis);text-decoration:line-through}
+.ro{border:1px solid var(--border);border-radius:10px;background:var(--bg-card);overflow:hidden}
+.ro.dim{opacity:.5}
+.ro-top{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.ro-lbl{font-size:18px;font-weight:600;color:var(--fg2);flex:1;min-width:0}
+.ro-val{font-size:32px;font-weight:700;display:flex;align-items:baseline;justify-content:flex-end}
+.ro-meta{padding:0 14px 10px;font-size:13px;color:var(--fg-dis);text-wrap:pretty;display:none}
+.ro.open .ro-meta{display:block}
+/* Shared value component — used by EVERY data card (Inputs rows + Drive tiles).
+   The number is right-aligned and the unit sits after it; because the value block
+   is right-anchored (label takes the slack) and uses tabular-nums, the unit and
+   digits never jump when e.g. rpm goes 999 -> 1000. ONE place to change. */
+.cv-num{font-variant-numeric:tabular-nums;text-align:right}
+.cv-unit{font-size:.5em;color:var(--fg2);font-weight:600;margin-left:.18em;white-space:nowrap}
+/* In-car use is on a phone — make readouts big. Extra bump on narrow screens. */
+@media (max-width:600px){
+  .ro-lbl{font-size:20px}
+  .ro-val{font-size:40px;line-height:1.05}
+}
+.infobtn{border:0;background:transparent;color:var(--fg-dis);font-size:13px;cursor:pointer;padding:2px 4px;line-height:1}
+.ro.open .infobtn{color:var(--ic-blue)}
+/* Driver's Dashboard — curated tiles that fill the screen height so it never
+   scrolls in phone portrait. grid-auto-rows:1fr splits the height evenly.
+   Values are right-aligned (unit fixed) via the shared .cv-* component. */
+/* Spanning widget grid on a 4-column base for good aspect control: digital field
+   = span 2×1 (a 2:1 bar), analog gauge = span 2×2 (a SQUARE, so the round gauge
+   looks right). The grid is kept square (aspect-ratio 1/1 over its 4 rows) so the
+   cells are square, and centred vertically — no scroll in portrait. */
+.drive{width:100%;max-height:100%;margin:auto 0;min-height:0;
+  display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:6px}
+.dtile{grid-column:span 2;border:1px solid var(--border);border-radius:14px;background:var(--bg-card);display:flex;
+  flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:1px;padding:9px 12px;min-height:0;overflow:hidden}
+.dtile.warn{border-color:var(--bd-red);background:var(--bg-red)}
+/* Card composition: small label top-left, big value directly below (top-aligned, tight). */
+.dlabel{font-size:15px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--fg2)}
+.dval{font-size:clamp(34px,12vw,64px);font-weight:800;line-height:1.02;display:flex;align-items:baseline;justify-content:flex-start}
+.dval .cv-num{min-width:3ch}   /* reserve width so the unit never jumps (89 -> 100) */
+/* Analog gauge tile (2×2 square) — bigger arc, minimal margin. */
+.dtile.gauge{align-items:stretch;justify-content:flex-start;gap:0;padding:6px 6px 4px}
+.gwrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.gsvg{width:100%;height:100%;display:block}  /* viewBox + default preserveAspectRatio centres + scales to fit */
+.gtrack{fill:none;stroke:var(--border);stroke-width:11;stroke-linecap:round}
+.gval{fill:none;stroke:var(--ic-blue);stroke-width:11;stroke-linecap:round;transition:stroke-dasharray .3s ease}
+.gnum{fill:var(--fg);font-size:30px;font-weight:800;text-anchor:middle;font-variant-numeric:tabular-nums}
+.gunit{fill:var(--fg2);font-size:11px;font-weight:600;text-anchor:middle;letter-spacing:.5px}
+.iconbtn{border:1px solid var(--border-emph);background:var(--bg-surface);color:var(--fg2);border-radius:9999px;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.iconbtn.rec{border-color:var(--bd-red);color:var(--ic-red)}
+.iconbtn .d{width:8px;height:8px;border-radius:9999px;background:currentColor}
+.iconbtn.rec .d{animation:blink 1s infinite}
+.chanwrap{display:flex;flex-wrap:wrap;gap:8px}
+.chan{min-height:40px;padding:0 12px;display:flex;align-items:center;gap:8px;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface);color:var(--fg2);font-size:12px;font-weight:600;cursor:pointer}
+.chan.on{color:var(--fg);border-color:var(--accent)}
+nav{display:flex;flex-shrink:0;background:var(--bg-surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-height:56px;border:0;background:transparent;color:var(--fg-dis);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+nav button.on{color:var(--fg)}
+nav .nd{width:5px;height:5px;border-radius:9999px;background:currentColor}
+.empty{padding:40px 16px;text-align:center;color:var(--fg2);display:flex;flex-direction:column;gap:8px;align-items:center}
+.pretty{text-wrap:pretty;max-width:40ch}
+.comingrow{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px dashed var(--border-emph);border-radius:10px;color:var(--fg-dis)}
+.comingrow .tag{margin-left:auto;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column}
+.sheet{position:absolute;inset:0;z-index:30;background:var(--color-overlay,rgba(0,0,0,.6));display:flex;flex-direction:column;justify-content:flex-end}
+.sheet-body{background:var(--bg-surface);border-top:1px solid var(--border);border-radius:12px 12px 0 0;padding:16px;display:flex;flex-direction:column;gap:16px;max-height:82%;overflow-y:auto}
+.grip{width:32px;height:4px;border-radius:9999px;background:var(--fg-dis);align-self:center}
+.opt{display:flex;align-items:flex-start;gap:12px;min-height:56px;padding:12px 16px;border:1px solid var(--border);border-radius:10px;background:var(--bg-card);color:var(--fg);text-align:left;cursor:pointer;width:100%;font-family:inherit;font-size:14px}
+.opt.on{border-color:var(--accent)}
+.opt .rr{width:24px;height:24px;flex:0 0 24px;margin-top:2px;border-radius:9999px;border:1px solid var(--border-emph);display:flex;align-items:center;justify-content:center}
+.opt.on .rr{border-color:var(--accent)}
+.opt .rr>i{width:12px;height:12px;border-radius:9999px;background:transparent}
+.opt.on .rr>i{background:var(--accent)}
+.opt .on-name{font-weight:700}
+.opt .on-desc{font-size:12px;color:var(--fg2);text-wrap:pretty}
+.tgl{width:48px;height:28px;border:1px solid var(--border-emph);border-radius:9999px;background:var(--bg-muted);display:flex;align-items:center;padding:2px;cursor:pointer}
+.tgl.on{background:var(--bg-green);border-color:var(--bd-green);justify-content:flex-end}
+.tgl>span{width:20px;height:20px;border-radius:9999px;background:var(--fg2)}
+.tgl.on>span{background:var(--ic-green)}
+#toast{position:absolute;left:16px;right:16px;bottom:76px;z-index:40;padding:12px 16px;border-radius:10px;
+  background:var(--bg-surface);border:1px solid var(--border);color:var(--fg);font-size:13px;font-weight:600;
+  box-shadow:0 6px 24px rgba(0,0,0,.35);opacity:0;transform:translateY(8px);transition:.15s;pointer-events:none}
+#toast.show{opacity:1;transform:none}
+#toast.bad{border-color:var(--bd-red);color:var(--ic-red)}
+.mtag{display:inline-flex;align-items:center;height:20px;padding:0 5px;border-radius:4px;font-size:11px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div style="min-width:0">
+      <div class="htitle" id="h-title">D2 Diag</div>
+      <div class="hsub" id="h-sub">—</div>
+    </div>
+    <div class="row" style="margin-left:auto">
+      <div class="pill"><span class="pdot" id="pill-dot"></span><span id="pill-label" style="font-size:12px;font-weight:700">—</span></div>
+      <button class="chip" id="setbtn" title="Settings">⚙</button>
+    </div>
+  </header>
+
+  <div id="expbanner" style="display:none;align-items:center;gap:8px;padding:5px 16px;background:var(--bg-card);border-bottom:1px solid var(--bd-yellow)">
+    <span class="pdot" style="background:var(--ic-yellow)"></span>
+    <span style="font-size:12px;font-weight:700">Experimental mode — unverified routines enabled</span>
+  </div>
+
+  <main id="view"></main>
+
+  <nav id="nav"></nav>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let _toastT=null;
+function toast(msg, bad){
+  let el=document.getElementById("toast");
+  if(!el){ el=document.createElement("div"); el.id="toast"; document.querySelector(".app").appendChild(el); }
+  el.textContent=msg; el.className="show"+(bad?" bad":"");
+  clearTimeout(_toastT); _toastT=setTimeout(()=>el.className="",3200);
+}
+window.toast=toast;
+// ---- admin mode: ONE app, ONE routing. /admin serves the same page and reveals
+// the mapping tabs. Basic Auth (entered at /admin) is carried along to the
+// gated endpoints automatically. ----
+const ADMIN = /^\/admin\/?$/.test(location.pathname);
+
+// ---- screen registry: ONE pattern for all tabs. One entry = {label, render
+// (→HTML), mount (optional event wiring after injection), admin (only on /admin)}.
+// Add a tab = one row here. render()/renderNav() are never touched again. ----
+const SCREENS = {
+  drive:   {label:"Drive",      render:renderDrive},
+  connect: {label:"Connect",   render:renderConnect,   mount:mountConnect},
+  faults:  {label:"Faults",     render:renderFaults,    mount:mountFaults},
+  inputs:  {label:"Inputs",     render:renderInputs,    mount:mountInputs},
+  outputs: {label:"Outputs",    render:renderOutputs},
+  utils:   {label:"Utilities",  render:renderUtilities},
+  map:     {label:"Map",        render:renderMap,       mount:mountMap,     admin:true},
+  capture: {label:"Capture",    render:renderCapture,   mount:mountCapture, admin:true},
+};
+const TAB_ORDER = ["drive","connect","faults","inputs","outputs","utils","map","capture"];
+function tabList(){ return TAB_ORDER.filter(id => SCREENS[id] && (ADMIN || !SCREENS[id].admin)); }
+let TAB = ADMIN ? "map" : "drive";
+
+// ---- preferences (localStorage) + community state ----
+const PREFS = Object.assign({trust:"trusted", consentDone:false, share:null, theme:"dark"},
+  JSON.parse(localStorage.getItem("d2diag.v2")||"{}"));
+// Per-user unit choices — the display layer converts from the store's base units
+// (°C, km/h) at render time. Extend here (pressure, fuel economy…) as needed.
+PREFS.units = Object.assign({temp:"C", dist:"km"}, PREFS.units||{});
+function savePrefs(){ localStorage.setItem("d2diag.v2", JSON.stringify(PREFS)); }
+document.documentElement.setAttribute("data-theme", PREFS.theme);
+let COMMUNITY = null;
+function loadCommunity(){ fetch("/community").then(r=>r.json()).then(d=>{COMMUNITY=d;}).catch(()=>{}); }
+loadCommunity();
+
+// ---- signal metadata (group + description). Mirrors dashboard.html's META. ----
+const GROUPS = ["Engine","Temperatures","Fuelling","Pressures","Accelerator","Ride height","Wheels","Electrical","Inputs","Other"];
+const META = {
+  rpm:{g:"Engine",d:"Engine speed."},
+  rpm_error:{g:"Engine",d:"Idle-speed error: target minus actual idle rpm."},
+  speed:{g:"Engine",d:"Road speed from the ECU."},
+  coolant_temp:{g:"Temperatures",d:"Coolant temperature. Normal 86–95 °C; above 105 = overheating."},
+  air_temp:{g:"Temperatures",d:"Intake air temperature."},
+  fuel_temp:{g:"Temperatures",d:"Fuel temperature — ~70–80 °C warm, 10–15 below coolant."},
+  ext_temp:{g:"Temperatures",d:"External temp sensor — not fitted; phantom constant. Ignore."},
+  balance_1:{g:"Fuelling",d:"Cylinder 1 fuelling correction. ±4 healthy; +6…+15 = weak cylinder."},
+  balance_2:{g:"Fuelling",d:"Cylinder 2 fuelling correction. ±4 healthy."},
+  balance_3:{g:"Fuelling",d:"Cylinder 3 fuelling correction. ±4 healthy."},
+  balance_4:{g:"Fuelling",d:"Cylinder 4 fuelling correction. ±4 healthy."},
+  balance_5:{g:"Fuelling",d:"Cylinder 5 fuelling correction. ±4 healthy."},
+  manifold_press:{g:"Pressures",d:"Turbo / boost pressure. Idle ~1.0 bar; full load 2.0–2.2; overboost-cut >2.42."},
+  ambient_press_1:{g:"Pressures",d:"Atmospheric pressure — ~1.0 bar at sea level."},
+  ambient_press_2:{g:"Pressures",d:"Atmospheric pressure (second reading)."},
+  maf:{g:"Engine",d:"Air mass (1D u16@4) — likely a MODELLED value, not the sensor. RDL016's physical MAF (1C@4) reads 0 (air-flow-circuit fault), so this is the ECU's speed-density estimate. Candidate scale; see test T-01."},
+  injection_qty:{g:"Fuelling",d:"Injection quantity (mg/stroke). Idle ~6–10; rises with load."},
+  egr_modulator:{g:"Engine",d:"EGR modulator duty % (1D@15, candidate)."},
+  wastegate_modulator:{g:"Engine",d:"Wastegate modulator duty % (1D@17, candidate)."},
+  accel_way1:{g:"Accelerator",d:"Pedal track 1: ~0.3 V idle → ~4.7 V full."},
+  accel_way2:{g:"Accelerator",d:"Pedal track 2: mirror of track 1 — ~4.7 V idle → ~0.3 V full."},
+  accel_way3:{g:"Accelerator",d:"Pedal track 3 — Euro 3 only; reads 0 on Euro 2."},
+  accel_supply:{g:"Accelerator",d:"5 V reference — rock-solid 5.0 V ±0.1."},
+  battery:{g:"Electrical",d:"System voltage. 13.8–14.4 V running; below 13 = charging fault."},
+  height_left:{g:"Ride height",d:"Left ride-height sensor (raw 0–255). Normal ~110–135; L≈R on level ground."},
+  height_right:{g:"Ride height",d:"Right ride-height sensor (raw 0–255). Normal ~110–135."},
+  height_left_mm:{g:"Ride height",d:"Left ride height in mm (derived)."},
+  height_right_mm:{g:"Ride height",d:"Right ride height in mm (derived)."},
+  any_door:{g:"Inputs",d:"Any door open. SLABS won't adjust suspension with a door open. Normal: closed."},
+  ecu_supply:{g:"Electrical",d:"Internal SLABS ECU supply voltage."},
+  wheel_speed_fl:{g:"Wheels",d:"Front-left wheel speed (raw ~124 stationary). ⚠ Wheel order unconfirmed."},
+  wheel_speed_fr:{g:"Wheels",d:"Front-right wheel speed (raw ~124 stationary). ⚠ Wheel order unconfirmed."},
+  wheel_speed_rl:{g:"Wheels",d:"Rear-left wheel speed. ⚠ Wheel order unconfirmed."},
+  wheel_speed_rr:{g:"Wheels",d:"Rear-right wheel speed. ⚠ Wheel order unconfirmed."},
+  abs_sensor_fl:{g:"Wheels",d:"Front-left ABS sensor voltage (~2.3 V). ⚠ Order unconfirmed."},
+  abs_sensor_fr:{g:"Wheels",d:"Front-right ABS sensor voltage (~2.3 V). ⚠ Order unconfirmed."},
+  abs_sensor_rl:{g:"Wheels",d:"Rear-left ABS sensor voltage. ⚠ Order unconfirmed."},
+  abs_sensor_rr:{g:"Wheels",d:"Rear-right ABS sensor voltage. ⚠ Order unconfirmed."},
+};
+const LABELS = {
+  rpm:"RPM",speed:"Speed",battery:"Battery",coolant_temp:"Coolant",air_temp:"Intake air",
+  fuel_temp:"Fuel",ext_temp:"External temp",manifold_press:"Turbo pressure",maf:"Air flow",
+  injection_qty:"Injection",egr_modulator:"EGR",wastegate_modulator:"Wastegate",
+  ambient_press_1:"Ambient pressure",ambient_press_2:"Ambient pressure 2",rpm_error:"RPM error",
+  balance_1:"Injector 1",balance_2:"Injector 2",balance_3:"Injector 3",balance_4:"Injector 4",balance_5:"Injector 5",
+  accel_way1:"Pedal track 1",accel_way2:"Pedal track 2",accel_way3:"Pedal track 3",accel_supply:"Pedal supply",
+  height_left:"Height left (raw)",height_right:"Height right (raw)",height_left_mm:"Height left",height_right_mm:"Height right",
+  any_door:"Door open",ecu_supply:"ECU supply",
+  wheel_speed_fl:"Wheel speed FL",wheel_speed_fr:"Wheel speed FR",wheel_speed_rl:"Wheel speed RL",wheel_speed_rr:"Wheel speed RR",
+  abs_sensor_fl:"ABS sensor FL",abs_sensor_fr:"ABS sensor FR",abs_sensor_rl:"ABS sensor RL",abs_sensor_rr:"ABS sensor RR",
+};
+const groupOf = n => (META[n]&&META[n].g) || "Other";
+const MODULE_NAME = {motor:"TD5 (engine)", slabs:"SLABS (ABS + air suspension)"};
+
+// ---- state ----
+let SNAP = null, FIELDS = {}, MODULE = "motor";
+const HISTORY = {};           // name → array of {t, v} (ring buffer ~60 s)
+const OPEN = new Set();       // which readouts have their info expanded (survives redraw)
+function toggleInfo(n){ OPEN.has(n)?OPEN.delete(n):OPEN.add(n); render(); }
+window.toggleInfo=toggleInfo;
+let SEQ = [];                 // connection sequence: {phase, t} — accumulated connect_phase
+let SEQ_DONE = false;
+const PLOT = new Set();       // selected channels for the trend graph
+const HISTLEN = 60;
+let recording = false;
+
+// ---- data ----
+function loadFields(mod){
+  fetch("/fields?module="+mod).then(r=>r.json()).then(d=>{
+    FIELDS[mod] = {}; (d.fields||[]).forEach(f=>{ FIELDS[mod][f.name]={u:f.unit,c:f.c,limits:f.limits}; });
+    if(TAB==="inputs") render();
+  }).catch(()=>{});
+}
+function pushHistory(sig){
+  const t = Date.now();
+  for(const [n,s] of Object.entries(sig||{})){
+    if(typeof s.v !== "number") continue;
+    (HISTORY[n] ||= []).push({t,v:s.v});
+    if(HISTORY[n].length > HISTLEN) HISTORY[n].shift();
+  }
+}
+function onSnap(d){
+  const mod = d.module || MODULE;
+  if(mod !== MODULE){ MODULE = mod; for(const k in HISTORY) delete HISTORY[k]; PLOT.clear(); SEQ=[]; SEQ_DONE=false; }  // new module → new history + sequence
+  // Connection sequence: capture each new connect_phase while we connect.
+  const ph = d.connect_phase;
+  if(ph && (!SEQ.length || SEQ[SEQ.length-1].phase!==ph)){ SEQ.push({phase:ph, t:Date.now()}); SEQ_DONE=false; }
+  if(d.status==="connected" && SEQ.length && !SEQ_DONE){ SEQ.push({phase:"session established", t:Date.now(), ok:true}); SEQ_DONE=true; }
+  if(d.status==="error"){ SEQ_DONE=false; }
+  SNAP = d;
+  if(d.signals) pushHistory(d.signals);
+  if(d.logging) recording = !!d.logging.recording;
+  if(!FIELDS[mod]) loadFields(mod);
+  renderHeader();
+  if(TAB==="drive" || TAB==="inputs") render();   // live-value tabs refresh each poll
+  if(d.status==="connected") maybeShowFaults();     // startup + new-fault modal
+}
+const es = new EventSource("/events");
+es.onmessage = e => { try{ onSnap(JSON.parse(e.data)); }catch(_){} };
+fetch("/snapshot").then(r=>r.json()).then(onSnap).catch(()=>{});
+
+// ---- confidence / status helpers ----
+function flagFor(n, s, f){
+  const st = s && s.s;
+  if(st==="suspect") return {cls:"sus",txt:"SUSPECT"};
+  if(st==="low") return {cls:"lo",txt:"LOW"};
+  if(st==="high") return {cls:"hi",txt:"HIGH"};
+  const c = (s&&s.c) || (f&&f.c);
+  if(c==="kandidat") return {cls:"exp",txt:"EXP"};
+  return {cls:"ok",txt:"OK"};
+}
+function fmt(v){ return (typeof v==="number") ? (Math.abs(v)>=100?v.toFixed(0):v.toFixed(1)) : "–"; }
+// Convert a base-unit value to the user's chosen unit (Settings → Units).
+function convUnit(v, unit){
+  const U = PREFS.units||{};
+  if(unit==="°C" && U.temp==="F") return {v:v*9/5+32, unit:"°F"};
+  if(unit==="km/h" && U.dist==="mi") return {v:v*0.621371, unit:"mph"};
+  if(unit==="km"   && U.dist==="mi") return {v:v*0.621371, unit:"mi"};
+  return {v, unit};
+}
+// THE shared value renderer — number (right-aligned, tabular) + fixed unit. Every
+// data card uses this so unit/formatting/conversion live in exactly one place.
+function renderValue(value, unit, opts={}){
+  let v = value, u = unit||"";
+  if(typeof v==="number"){ const c=convUnit(v,u); v=c.v; u=c.unit; }
+  let num;
+  if(opts.dim) num="–";
+  else if(v===null || v===undefined) num="–";
+  else if(typeof v==="number") num=(opts.dec!=null ? v.toFixed(opts.dec) : fmt(v));
+  else num=String(v);
+  const showU = !opts.dim && num!=="–" && u;
+  return `<span class="cv-num">${num}</span>${showU?`<span class="cv-unit">${u}</span>`:""}`;
+}
+// Current time HH:MM, 24h, no seconds — the car has no lit clock. Uses the phone's clock.
+function clockHHMM(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+// Analog gauge: a 270° arc filled from gmin..gmax (gap at the bottom). The circle
+// path starts at 3 o'clock; rotate(135) opens the gap downward.
+function gaugeSvg(value, min, max, unit, dec){
+  const r=40, C=2*Math.PI*r, sweep=0.75, arc=C*sweep;
+  const frac = (typeof value==="number") ? Math.max(0, Math.min(1,(value-min)/(max-min))) : 0;
+  let dv=value, du=unit||"";                       // convert the shown number to the user's unit
+  if(typeof value==="number"){ const c=convUnit(value,du); dv=c.v; du=c.unit; }
+  const num = (typeof dv==="number") ? (dec!=null?dv.toFixed(dec):fmt(dv)) : "–";
+  return `<svg viewBox="0 0 100 100" class="gsvg">
+    <circle cx="50" cy="50" r="${r}" class="gtrack" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}" transform="rotate(135 50 50)"/>
+    <circle cx="50" cy="50" r="${r}" class="gval" stroke-dasharray="${(arc*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(135 50 50)"/>
+    <text x="50" y="54" class="gnum">${num}</text>
+    <text x="50" y="69" class="gunit">${du}</text>
+  </svg>`;
+}
+// The single data card. variant "tile" (Drive digital, 2×1 bar), "gauge" (Drive
+// analog, 2×2 square — two fit per row on the 4-col grid), or "row" (Inputs).
+function dataCard(spec){
+  if(spec.variant==="gauge")
+    return `<div class="dtile gauge" style="grid-column:span 2;grid-row:span 2">
+      <div class="dlabel">${spec.label}</div>
+      <div class="gwrap">${gaugeSvg(spec.value, spec.gmin, spec.gmax, spec.unit, spec.dec)}</div></div>`;
+  const val = renderValue(spec.value, spec.unit, {dec:spec.dec, dim:spec.dim});
+  if(spec.variant==="tile")
+    return `<div class="dtile${spec.warn?' warn':''}"><div class="dlabel">${spec.label}</div><div class="dval">${val}</div></div>`;
+  return `<div class="ro${spec.dim?' dim':''}${spec.open?' open':''}${spec.sus?' sus':''}">
+    <div class="ro-top">
+      <div class="ro-lbl">${spec.label}</div>
+      <div class="ro-val">${val}</div>
+      <span class="flag ${spec.flag.cls}">${spec.dim?'EXP':spec.flag.txt}</span>
+      ${spec.meta?`<button class="infobtn" onclick="toggleInfo('${spec.id}')">ⓘ</button>`:''}
+    </div>
+    ${spec.meta?`<div class="ro-meta">${spec.meta}</div>`:''}
+  </div>`;
+}
+
+// ---- render ----
+function renderHeader(){
+  $("#h-sub").textContent = SNAP ? (MODULE_NAME[MODULE]||MODULE) : "—";
+  const st = SNAP && SNAP.status;
+  const dot = $("#pill-dot"), lab = $("#pill-label");
+  if(st==="connected"){ dot.style.background="var(--ic-green)"; dot.style.animation=""; lab.textContent="Connected"; }
+  else if(st==="error"){ dot.style.background="var(--ic-red)"; dot.style.animation=""; lab.textContent="No cable"; }
+  else{ dot.style.background="var(--ic-yellow)"; dot.style.animation="blink 1s infinite"; lab.textContent="Connecting"; }
+}
+function trendSvg(){
+  const chans = [...PLOT];
+  const colors = ["var(--ic-blue)","var(--ic-green)","var(--ic-yellow)"];
+  let lines = "";
+  chans.slice(0,3).forEach((n,i)=>{
+    const h = HISTORY[n]||[];
+    if(h.length<2) return;
+    const vs = h.map(p=>p.v), lo=Math.min(...vs), hi=Math.max(...vs), span=(hi-lo)||1;
+    const pts = h.map((p,j)=>{
+      const x = (j/(HISTLEN-1))*640;
+      const y = 150 - ((p.v-lo)/span)*140;
+      return x.toFixed(1)+","+y.toFixed(1);
+    }).join(" ");
+    lines += `<polyline fill="none" stroke="${colors[i]}" stroke-width="2" points="${pts}"></polyline>`;
+  });
+  const legend = chans.slice(0,3).map((n,i)=>{
+    const h=HISTORY[n]||[], vs=h.map(p=>p.v);
+    const cur = vs.length? vs[vs.length-1] : null;
+    const rng = vs.length? `${Math.min(...vs).toFixed(1)}–${Math.max(...vs).toFixed(1)}` : "";
+    const u = (SNAP&&SNAP.signals&&SNAP.signals[n]&&SNAP.signals[n].u)||"";
+    return `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg2)">
+      <span style="width:14px;height:2px;background:${colors[i]}"></span>${LABELS[n]||n}
+      <b style="color:var(--fg)">${cur!=null?cur.toFixed(1):"–"}${u}</b>
+      <span style="color:var(--fg-dis)">(${rng})</span></span>`;
+  }).join("");
+  return `<div class="card">
+    ${legend?`<div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:6px">${legend}</div>`:''}
+    <svg viewBox="0 0 640 160" preserveAspectRatio="none" style="width:100%;height:150px;display:block">
+      <line x1="0" y1="40" x2="640" y2="40" stroke="var(--border)"/><line x1="0" y1="80" x2="640" y2="80" stroke="var(--border)"/><line x1="0" y1="120" x2="640" y2="120" stroke="var(--border)"/>
+      ${lines}
+    </svg>
+    <div class="row" style="justify-content:space-between;font-size:12px;color:var(--fg-dis)"><span>−60 s</span><span>−30 s</span><span>NOW</span></div>
+  </div>`;
+}
+function readoutCard(n, s, f){
+  const c = (s&&s.c)||(f&&f.c), dim = (c==="kandidat" && !EXPERIMENTAL);
+  const flag = flagFor(n,s,f);
+  const isDoor = n==="any_door";
+  const value = isDoor ? (s ? (s.v?"open":"closed") : "–") : (s ? s.v : null);
+  const unit = isDoor ? "" : ((s&&s.u)||(f&&f.u)||"");
+  const lim = f&&f.limits, m = META[n]||{};
+  const range = lim ? `Normal ${lim[0]}–${lim[1]}${unit}` : "";
+  const meta = [m.d, range].filter(Boolean).join(" · ");
+  return dataCard({variant:"row", label:LABELS[n]||n, value, unit, dim, flag,
+    sus:flag.cls==="sus", open:OPEN.has(n), meta:meta||"", id:n});
+}
+function isExperimental(){ return PREFS.trust==="experimental"; }
+let EXPERIMENTAL = isExperimental();
+function statusGate(){
+  const st = SNAP && SNAP.status, name = MODULE_NAME[MODULE]||MODULE;
+  if(st==="connected") return "";
+  if(st==="error"){
+    return `<div class="card" style="border-color:var(--bd-red);background:var(--bg-red)">
+      <div style="font-weight:700;color:var(--ic-red)">Not connected</div>
+      <div style="font-size:13px;color:var(--fg2);text-wrap:pretty;margin-top:4px">${(SNAP&&SNAP.error)||"The module did not answer."}</div>
+      <button class="btn accent" style="margin-top:10px" onclick="TAB='connect';renderNav();render()">Go to Connect</button></div>`;
+  }
+  // connecting / unknown
+  const last = SEQ.length ? SEQ[SEQ.length-1].phase : "connecting…";
+  return `<div class="card"><div class="row" style="gap:10px"><span class="pdot" style="background:var(--ic-yellow);animation:blink 1s infinite"></span>
+    <div style="flex:1;min-width:0"><div style="font-weight:700">Connecting to ${name}…</div>
+    <div style="font-size:12px;color:var(--fg-dis)">${last}</div></div></div></div>`;
+}
+
+// Driver's Dashboard — a curated, glanceable set for while driving. All values stay
+// in the Inputs tab; here we show only what matters on the move, big enough to read.
+// Curated for driving — what matters on the move and is NOT already on the dash
+// cluster (so no Speed/RPM). conv/unit/dec = per-tile transform: fuel in L/mil
+// (Swedish litres-per-10km, one decimal) from the backend's L/100km, so ÷10.
+// Order = grid flow (4-col, cards span 2): Time,Battery · Boost+Coolant gauges
+// (2×2) · Fuel,Trip · Intake,Lifetime. Keep gauges paired so rows stay clean.
+const DRIVE_TILES = [
+  {clock:true,           label:"Time"},
+  {n:"battery",          label:"Battery"},
+  {n:"manifold_press",   label:"Boost",    gauge:true, gmin:1.0, gmax:2.5, dec:1},
+  {n:"coolant_temp",     label:"Coolant",  gauge:true, gmin:40,  gmax:120, dec:0},
+  {n:"economy",          label:"Fuel", conv:v=>v/10, unit:"L/mil", dec:1},  // live, only while moving
+  {n:"trip_economy",     label:"Trip", conv:v=>v/10, unit:"L/mil", dec:1},  // since start
+  {n:"air_temp",         label:"Intake"},
+  {n:"lifetime_economy", label:"Lifetime", conv:v=>v/10, unit:"L/mil", dec:1},
+];
+function renderDrive(){
+  const sig = (SNAP&&SNAP.signals)||{}, fmap = FIELDS[MODULE]||{};
+  const rec = !!(SNAP&&SNAP.logging&&SNAP.logging.recording);
+  const head = `<div class="row"><h2>Drive</h2>
+    <span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${MODULE_NAME[MODULE]||MODULE}</span>
+    ${rec?`<span class="flag hi" style="margin-left:auto">● REC</span>`:``}</div>`;
+  const gate = statusGate();
+  if(gate) return `${head}${gate}`;
+  // Only NEW (unacknowledged) faults nag here — known faults were shown at startup
+  // and dismissed, so they don't clutter the drive.
+  const nu = faultUnacked();
+  const alert = nu.length ? `<div class="card" onclick="showFaultSheet(faultUnacked())" style="border-color:var(--bd-red);background:var(--bg-red);padding:10px 14px;cursor:pointer">
+      <span style="font-weight:700;color:var(--ic-red)">⚠ ${nu.length} new fault${nu.length>1?'s':''}</span>
+      <span style="font-size:13px;color:var(--fg2);margin-left:8px">tap to view</span></div>` : "";
+  const tiles = DRIVE_TILES.map(t=>{
+    if(t.clock) return dataCard({variant:"tile", label:t.label, value:clockHHMM(), unit:""});
+    const s = sig[t.n], f = fmap[t.n];
+    let v = (s && typeof s.v==="number") ? s.v : null;
+    if(v!==null && t.conv) v = t.conv(v);
+    const unit = t.unit || (s&&s.u) || (f&&f.u) || "";
+    if(t.gauge) return dataCard({variant:"gauge", label:t.label, value:v, unit, dec:t.dec, gmin:t.gmin, gmax:t.gmax});
+    const fl = flagFor(t.n, s, f);
+    return dataCard({variant:"tile", label:t.label, value:v, unit, dec:t.dec,
+      warn:(fl.cls==="lo" || fl.cls==="hi")});
+  }).join("");
+  // Keep cells square: 4 cols, rows = per pair (a pair with a gauge is 2 rows tall).
+  let rows=0; for(let i=0;i<DRIVE_TILES.length;i+=2) rows += DRIVE_TILES.slice(i,i+2).some(t=>t.gauge)?2:1;
+  return `${head}${alert}<div class="drive" style="aspect-ratio:4/${rows}">${tiles}</div>`;
+}
+function renderInputs(){
+  const sig = (SNAP&&SNAP.signals)||{}, fmap = FIELDS[MODULE]||{};
+  const names = [...new Set([...Object.keys(fmap), ...Object.keys(sig)])].filter(n=>!n.endsWith("_mm"));
+  // channel picker (numeric only, live)
+  const chan = names.filter(n=>sig[n] && typeof sig[n].v==="number").sort().map(n=>{
+    const on = PLOT.has(n);
+    return `<button class="chan${on?' on':''}" data-chan="${n}"><span class="pdot" style="background:${on?'var(--ic-blue)':'var(--fg-dis)'}"></span>${LABELS[n]||n}</button>`;
+  }).join("");
+  // grouped readouts
+  const byG = {}; names.forEach(n=>{ (byG[groupOf(n)] ||= []).push(n); });
+  const order = GROUPS.filter(g=>byG[g]).concat(Object.keys(byG).filter(g=>!GROUPS.includes(g)));
+  const groups = order.map(g=>{
+    const cards = byG[g].sort().map(n=>readoutCard(n, sig[n], fmap[n])).join("");
+    return `<div><div class="kicker" style="margin:4px 2px 8px">${g}</div><div class="grid">${cards}</div></div>`;
+  }).join("");
+  const trend = names.length ? `
+    <div><div class="row" style="margin:0 2px 8px"><span class="kicker">Trend · 60 s</span>
+      <span style="margin-left:auto;font-size:12px;color:var(--fg-dis)">tap a channel below to plot</span></div>
+      ${trendSvg()}
+      <div style="font-size:11px;color:var(--fg-dis);text-wrap:pretty;margin:6px 2px 0">History is held in this session only — switching module or reloading discards it. Log to CSV to keep it.</div>
+      <div class="chanwrap" style="margin-top:8px">${chan||'<span style="color:var(--fg-dis)">waiting for live values…</span>'}</div></div>` : "";
+  const gate = statusGate();
+  if(gate) return `<div class="row"><h2>Inputs</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${MODULE_NAME[MODULE]||MODULE}</span></div>${gate}`;
+  const slabsHint = MODULE==="slabs" ? `<div class="card" style="border-color:var(--bd-yellow);background:var(--bg-yellow);padding:8px 14px"><span style="font-size:12px;color:var(--ic-yellow)">SLABS only communicates while stationary — to log a drive (rpm, boost, temps), switch to TD5.</span></div>` : "";
+  return `
+    <div class="row"><h2>Inputs</h2>
+      <span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${MODULE_NAME[MODULE]||MODULE}</span>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        ${recording && SNAP&&SNAP.logging&&SNAP.logging.file ? `<span style="font-size:11px;color:var(--fg-dis);font-family:ui-monospace,Menlo,monospace">${SNAP.logging.file}${SNAP.logging.rows!=null?` · ${SNAP.logging.rows} rows`:''}</span>`:''}
+        <button class="iconbtn ${recording?'rec':''}" id="reclog"><span class="d"></span>${recording?'Stop':'Log CSV'}</button>
+      </div>
+    </div>
+    ${slabsHint}
+    ${names.length? groups : `<div class="empty"><div style="font-size:18px;font-weight:700">No live inputs yet</div><div class="pretty">Connect ${MODULE_NAME[MODULE]||MODULE} on the Connect tab. The K-line carries one session at a time.</div></div>`}
+    ${trend}
+  `;
+}
+// ---- Outputs catalog per module (real /command actions) ----
+const OUTPUTS = {
+  slabs: [
+    {grp:"ABS", n:"ABS pump", cmd:"31 25 08/02 fa", tag:"verified",
+      btns:[{a:"pump_on",l:"On",warn:true},{a:"pump_off",l:"Off"}]},
+    {grp:"ABS", a:"wheel_fl", n:"Valve test FL", cmd:"31 22 11 0c", tag:"verified", warn:true},
+    {grp:"ABS", a:"wheel_fr", n:"Valve test FR", cmd:"31 22 10 03", tag:"verified", warn:true},
+    {grp:"ABS", a:"wheel_rl", n:"Valve test RL", cmd:"31 22 13 c0", tag:"verified", warn:true},
+    {grp:"ABS", a:"wheel_rr", n:"Valve test RR", cmd:"31 22 12 30", tag:"verified", warn:true},
+    {grp:"ABS bleed ⚠ brakes", n:"Power bleed", cmd:"31 22 04 00 49c4/40 00", tag:"verified",
+      btns:[{a:"bleed_power_on",l:"Start",warn:true},{a:"bleed_power_off",l:"Stop"}]},
+    {grp:"ABS bleed ⚠ brakes", a:"bleed_module", n:"Module bleed (4 steps)", cmd:"31 22 11..14", tag:"verified", warn:true},
+    {grp:"Air suspension", n:"Left corner", cmd:"31 33/35 28", tag:"verified",
+      btns:[{a:"raise_left",l:"Raise",warn:true},{a:"lower_left",l:"Lower",warn:true}]},
+    {grp:"Air suspension", n:"Right corner", cmd:"31 34/36 28", tag:"verified",
+      btns:[{a:"raise_right",l:"Raise",warn:true},{a:"lower_right",l:"Lower",warn:true}]},
+    {grp:"Air suspension", a:"compressor", n:"Compressor test", cmd:"31 30 28", tag:"verified", warn:true},
+    {grp:"Air suspension", a:"exhaust", n:"Exhaust valve test", cmd:"31 2f 28", tag:"verified", warn:true},
+    {grp:"Air suspension", a:"buzzer", n:"Buzzer test", cmd:"31 31 0a", tag:"verified"},
+  ],
+  motor: [
+    {grp:"Lamps & relays", a:"output_fuel_pump", n:"Fuel pump", cmd:"30 A1 FF", tag:"experimental", warn:true},
+    {grp:"Lamps & relays", a:"output_mil_lamp", n:"MIL lamp", cmd:"30 A2 FF", tag:"experimental"},
+    {grp:"Lamps & relays", a:"output_ac_clutch", n:"A/C clutch", cmd:"30 A3 FF", tag:"experimental", warn:true},
+    {grp:"Lamps & relays", a:"output_ac_fan", n:"A/C fan", cmd:"30 A4 FF", tag:"experimental", warn:true},
+    {grp:"Lamps & relays", a:"output_glow_plugs", n:"Glow plugs", cmd:"30 B3 FF", tag:"experimental", warn:true},
+    {grp:"Lamps & relays", a:"output_rev_counter", n:"Rev counter", cmd:"30 B7 FF", tag:"experimental"},
+    {grp:"Lamps & relays", a:"output_temp_gauge", n:"Temp gauge", cmd:"30 BA FF", tag:"experimental"},
+    {grp:"Boost & EGR", a:"output_wastegate", n:"Wastegate", cmd:"30 BE …PWM", tag:"experimental", warn:true},
+    {grp:"Boost & EGR", a:"output_egr_throttle", n:"EGR throttle", cmd:"30 BD …PWM", tag:"experimental", warn:true},
+    {grp:"Injectors", a:"injector_1", n:"Injector 1 click", cmd:"31 C2 01", tag:"experimental", warn:true},
+    {grp:"Injectors", a:"injector_2", n:"Injector 2 click", cmd:"31 C2 02", tag:"experimental", warn:true},
+    {grp:"Injectors", a:"injector_3", n:"Injector 3 click", cmd:"31 C2 03", tag:"experimental", warn:true},
+    {grp:"Injectors", a:"injector_4", n:"Injector 4 click", cmd:"31 C2 04", tag:"experimental", warn:true},
+    {grp:"Injectors", a:"injector_5", n:"Injector 5 click", cmd:"31 C2 05", tag:"experimental", warn:true},
+  ],
+};
+async function runOutput(a, n, warn){
+  if(warn && !confirm(`${n}\nDrives real hardware — vehicle stationary, handbrake on, nobody under the car.`)) return;
+  toast(`${n}…`);
+  try{
+    const r = await (await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:a})})).json();
+    toast(r.ok ? (r.message||"ok") : ("Error: "+(r.error||"unknown")), !r.ok);
+  }catch(e){ toast("network error", true); }
+}
+window.runOutput=runOutput;
+function renderOutputs(){
+  const name = MODULE_NAME[MODULE]||MODULE, list = OUTPUTS[MODULE];
+  if(!list) return `<h2>Outputs</h2><div style="font-size:12px;color:var(--fg2)">· ${name}</div>`+
+    comingCard("Actuator tests", [{name:"No output tests mapped for this module yet",tag:"—"}]);
+  const byG = {}; list.forEach(o=>{ (byG[o.grp] ||= []).push(o); });
+  const banner = `<div class="card" style="border-color:var(--bd-yellow);background:var(--bg-yellow)">
+    <div style="font-weight:700">Actuator tests drive real hardware</div>
+    <div style="font-size:12px;color:var(--fg2);text-wrap:pretty;margin-top:2px">Vehicle stationary, handbrake on, nobody under the car. Each test pulses a moment — it does not latch on.</div></div>`;
+  const groups = Object.keys(byG).map(g=>{
+    const cards = byG[g].map(o=>{
+      const exp = o.tag==="experimental";
+      const locked = exp && !EXPERIMENTAL;
+      const tagcol = exp ? "var(--ic-yellow)" : "var(--ic-green)";
+      const mkbtn = (a,label,warn)=> `<button class="btn" style="${warn?'border-color:var(--bd-red);color:var(--ic-red)':'border-color:var(--border-emph)'}" onclick="runOutput('${a}','${o.n} ${label}',${!!warn})">${label}</button>`;
+      const controls = locked
+        ? `<span style="font-size:12px;color:var(--fg-dis)">enable Experimental</span>`
+        : (o.btns ? o.btns.map(b=>mkbtn(b.a,b.l,b.warn)).join("")
+                  : mkbtn(o.a,"Run",o.warn));
+      return `<div class="card" style="${locked?'opacity:.55':''}">
+        <div class="row" style="gap:8px"><span style="font-weight:700">${o.n}</span>
+          <span class="mtag" style="background:transparent;color:${tagcol}">${o.tag}</span></div>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <span style="flex:1;min-width:0;font-size:12px;color:var(--fg-dis);font-family:ui-monospace,Menlo,monospace">${o.cmd}</span>
+          ${controls}
+        </div></div>`;
+    }).join("");
+    return `<div><div class="kicker" style="margin:4px 2px 8px">${g}</div><div class="grid">${cards}</div></div>`;
+  }).join("");
+  const gate = statusGate();
+  if(gate) return `<div class="row"><h2>Outputs</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${name}</span></div>${gate}`;
+  return `<div class="row"><h2>Outputs</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${name}</span></div>${banner}${groups}`;
+}
+
+function comingCard(title, items){
+  return `<div class="card"><div class="kicker" style="margin-bottom:10px">${title}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${items.map(i=>
+      `<div class="comingrow"><span class="pdot"></span>${i.name}<span class="tag">${i.tag}</span></div>`).join("")}</div>
+    <div class="ro-meta" style="padding:10px 0 0">These exist on the module and are sniffed or planned — not yet wired up. They appear here so you can see what's coming.</div>
+  </div>`;
+}
+function renderStub(tab){
+  const name = MODULE_NAME[MODULE]||MODULE;
+  if(tab==="outputs"){
+    const items = MODULE==="slabs"
+      ? [{name:"ABS pump relay",tag:"ready"},{name:"Valve test per wheel",tag:"ready"},{name:"ABS bleed (power + module)",tag:"ready"},{name:"Raise / lower corners",tag:"ready"},{name:"Compressor · exhaust · buzzer",tag:"ready"}]
+      : [{name:"Fuel pump · MIL · glow plugs",tag:"ready"},{name:"Injector click 1–5",tag:"ready"},{name:"Wastegate / EGR (PWM)",tag:"ready"},{name:"EGR modulator readout",tag:"not mapped"}];
+    return `<h2>Outputs</h2><div style="font-size:12px;color:var(--fg2)">· ${name}</div>`+comingCard("Actuator tests", items);
+  }
+  if(tab==="utils"){
+    return `<h2>Utilities</h2><div style="font-size:12px;color:var(--fg2)">· ${name}</div>`+comingCard("Utilities", [
+      {name:"ECU identifiers (1A)",tag:"ready"},{name:"Raw LID block dump",tag:"ready"},
+      {name:"Routines",tag:"partial"},{name:"Log & report files",tag:"planned"}]);
+  }
+  if(tab==="connect") return `<h2>Connect</h2><div class="empty"><div class="pretty">Module picker + fast-init/session trace live here. This proof-of-concept focuses on Inputs.</div></div>`;
+  if(tab==="faults")  return `<h2>Faults</h2><div class="empty"><div class="pretty">Current / Logged groups with byte.bit refs and a detail sheet. Coming after Inputs is signed off.</div></div>`;
+  return "";
+}
+function render(){
+  EXPERIMENTAL = isExperimental();
+  $("#expbanner").style.display = EXPERIMENTAL ? "flex" : "none";
+  // First start: the consent overlay blocks until it is answered
+  if(!PREFS.consentDone){ renderConsent(); return; }
+  document.getElementById("consent-ov")?.remove();
+  const s = SCREENS[TAB] || {render:()=>renderStub(TAB)};
+  $("#view").innerHTML = s.render();
+  if(s.mount) s.mount();
+}
+
+function mountConnect(){
+  {
+    document.querySelectorAll("[data-mod]").forEach(b=>b.onclick=async()=>{
+      const m=b.dataset.mod;
+      if(m===MODULE) return;
+      if(recording && !confirm(`Recording is on.\nSwitching to ${MODULE_NAME[m]||m} rotates the log to a new file — the current module's data pauses while ${MODULE_NAME[m]||m} is active (the K-line carries one session at a time).\n\nSwitch anyway?`)) return;
+      await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"select_module",params:{module:m}})}).catch(()=>{});
+      TAB="faults"; renderNav(); render();   // land on Faults after connecting
+    });
+    const rt=$("#retry"); if(rt) rt.onclick=()=>fetch("/snapshot").then(r=>r.json()).then(onSnap);
+  }
+}
+function mountFaults(){
+    const rd=$("#freads"); if(rd) rd.onclick=()=>fetch("/snapshot").then(r=>r.json()).then(onSnap);
+    const wf=$("#fwrite"); if(wf) wf.onclick=()=>writeFaultsFile();
+    const fw=$("#fwatch"); if(fw) fw.onclick=async()=>{
+      const on=!(SNAP&&SNAP.fault_watch);
+      toast(on?"fault watch ON — polling every cycle":"fault watch off");
+      await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"set_fault_watch",params:{on}})}).catch(()=>{});
+      fetch("/snapshot").then(r=>r.json()).then(onSnap);
+    };
+    const cl=$("#fclear"); if(cl) cl.onclick=async()=>{
+      const n=((SNAP&&SNAP.faults)||[]).length;
+      if(!confirm(`Clear ${n} fault code(s) from ${MODULE_NAME[MODULE]||MODULE}?\nWrites to the ECU. Cannot be undone.`)) return;
+      toast("clearing…");
+      try{
+        const r=await(await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action:"clear_faults"})})).json();
+        toast(r.ok?(r.message||"clear sent — re-reading…"):(r.error||"clear failed"), !r.ok);
+      }catch(e){ toast("network error",true); }
+      setTimeout(()=>fetch("/snapshot").then(r=>r.json()).then(onSnap), 1500);
+    };
+}
+function mountInputs(){
+    document.querySelectorAll("[data-chan]").forEach(b=>b.onclick=()=>{
+      const n=b.dataset.chan; PLOT.has(n)?PLOT.delete(n):(PLOT.size<3&&PLOT.add(n)); render();
+    });
+    const rl=$("#reclog"); if(rl) rl.onclick=async()=>{
+      const starting=!recording;
+      if(starting && MODULE==="slabs" &&
+         !confirm("SLABS only communicates while stationary — comms drop above ~8–20 km/h.\nThis log will NOT capture a drive. To log a drive (rpm, speed, boost, temps), switch to TD5 first.\n\nStart the SLABS log anyway?")) return;
+      recording=starting;                                  // optimistic: update immediately
+      rl.className="iconbtn"+(starting?" rec":""); rl.innerHTML=`<span class="d"></span>${starting?'Stop':'Log CSV'}`;
+      toast(starting?"recording…":"stopping…");
+      try{
+        const r=await(await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action:starting?"start_csv":"stop_csv"})})).json();
+        if(r.ok) toast(r.message?`${r.message}${r.file?` · ${r.file}`:''}${r.rows!=null&&!starting?` · ${r.rows} rows`:''}`:"ok");
+        else toast(r.error||"error",true);
+      }catch(_){ toast("network error",true); }
+    };
+  }
+// ---- Map (admin): reference tool coverage per module from /map ----
+let MAP=null, MAP_MOD=null;   // /map response + which module it applies to
+const MAP_ST = {ok:["var(--ic-green)","mapped"], maybe:["var(--ic-yellow)","unverified"]};
+function mapDot(col){ return `<span class="pdot" style="background:${col}"></span>`; }
+function renderMap(){
+  const name = MODULE_NAME[MODULE]||MODULE;
+  const head = `<div class="row"><h2>Map</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${name}</span></div>`;
+  if(!MAP || MAP_MOD!==MODULE)
+    return head + `<div class="empty"><div class="pretty">Loading coverage…</div></div>`;
+  const groups = MAP.map || [];
+  let ok=0, maybe=0, todo=0;
+  groups.forEach(g=>(g.items||[]).forEach(it=>{
+    if(it.status==="ok") ok++; else if(it.status==="maybe") maybe++; else todo++; }));
+  const tot = ok+maybe+todo || 1, pct = n => (n/tot*100).toFixed(1)+"%";
+  const summary = `<div class="card">
+    <div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:10px">
+      <span class="row" style="gap:6px">${mapDot("var(--ic-green)")}<span style="font-size:12px">Mapped · ${ok}</span></span>
+      <span class="row" style="gap:6px">${mapDot("var(--ic-yellow)")}<span style="font-size:12px">Unverified · ${maybe}</span></span>
+      <span class="row" style="gap:6px">${mapDot("var(--fg-dis)")}<span style="font-size:12px">Not mapped · ${todo}</span></span></div>
+    <div style="display:flex;height:8px;border-radius:6px;overflow:hidden;background:var(--bg-surface)">
+      <span style="width:${pct(ok)};background:var(--ic-green)"></span>
+      <span style="width:${pct(maybe)};background:var(--ic-yellow)"></span>
+      <span style="width:${pct(todo)};background:var(--fg-dis)"></span></div>
+    <div style="font-size:12px;color:var(--fg2);margin-top:8px">${ok} of ${ok+maybe+todo} reference tool items mapped on ${name}.</div></div>`;
+  const cats = groups.map(g=>{
+    const rows = (g.items||[]).map(it=>{
+      const col = it.status==="ok"?"var(--ic-green)":it.status==="maybe"?"var(--ic-yellow)":"var(--fg-dis)";
+      const lid = it.lid?`<span style="font-size:12px;color:var(--fg2);font-family:ui-monospace,Menlo,monospace;white-space:nowrap">21 ${String(it.lid).toUpperCase()}</span>`:"";
+      return `<div class="ro" style="border-left:4px solid ${col}"><div class="ro-top">
+        <div style="flex:1;min-width:0"><div style="font-weight:600;text-wrap:pretty">${it.name||""}</div>
+          ${it.ref?`<div style="font-size:12px;color:var(--fg-dis);text-wrap:pretty">${it.ref}</div>`:""}</div>${lid}</div></div>`;
+    }).join("");
+    return `<div><div class="kicker" style="margin:12px 2px 6px">${g.cat||""}</div><div class="grid">${rows}</div></div>`;
+  }).join("");
+  return head + summary + cats;
+}
+function mountMap(){
+  if(!MAP || MAP_MOD!==MODULE){
+    fetch(`/map?module=${encodeURIComponent(MODULE)}`).then(r=>r.ok?r.json():null).then(d=>{
+      if(!d) return; MAP=d; MAP_MOD=MODULE; if(TAB==="map") render();
+    }).catch(()=>{});
+  }
+}
+
+// ---- Capture (admin): read a LID raw and label it → labeled_captures.jsonl ----
+// Same dataset the auto-mapper reads. Read-only against the ECU (21-read only).
+let CAPS=[];        // captures saved this session (server listing comes later)
+let CAP_LAST=null;  // {lid, raw} last read, waiting for a label
+const spacedHex = h => (h||"").replace(/(..)/g,"$1 ").trim();
+function storeModule(m){ return m==="motor" ? "td5" : m; }   // UI name → store module
+function renderCapture(){
+  const name = MODULE_NAME[MODULE]||MODULE;
+  const connected = SNAP && SNAP.status==="connected";
+  const head = `<div class="row"><h2>Capture</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${name}</span></div>`;
+  const warn = connected ? "" : `<div class="card" style="border-color:var(--bd-yellow);background:var(--bg-yellow);padding:8px 14px"><span style="font-size:12px;color:var(--ic-yellow)">Connect ${name} on the Connect tab to read live values.</span></div>`;
+  const last = CAP_LAST ? `<div style="font-family:ui-monospace,Menlo,monospace;font-size:13px;margin-top:10px;padding:8px 12px;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface)"><span style="color:var(--ic-blue)">21 ${CAP_LAST.lid}</span> <span style="word-break:break-all">${spacedHex(CAP_LAST.raw)}</span></div>` : "";
+  const inp = "min-height:44px;padding:0 12px;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface);color:var(--fg)";
+  const form = `<div class="card">
+    <div class="kicker" style="margin-bottom:8px">1 · Read a LID</div>
+    <div class="row" style="gap:8px">
+      <input id="caplid" placeholder="LID hex — e.g. 23" style="width:150px;${inp};font-family:ui-monospace,Menlo,monospace">
+      <button class="btn accent" id="capread">Read</button></div>
+    ${last}
+    <div class="kicker" style="margin:16px 2px 8px">2 · Label — what does this value mean?</div>
+    <input id="captext" placeholder="e.g. left height 149, right 162" style="width:100%;${inp}">
+    <div class="row" style="margin-top:10px"><button class="btn" id="capsave" style="margin-left:auto">Save capture</button></div>
+    <div style="font-size:12px;color:var(--fg2);text-wrap:pretty;margin-top:8px">Appends <span style="font-family:ui-monospace">{module, lid, raw, text}</span> to logs/labeled_captures.jsonl — the dataset the auto-mapper reads.</div></div>`;
+  const list = CAPS.length ? `<div><div class="kicker" style="margin:12px 2px 6px">Captured this session · ${CAPS.length}</div><div class="grid">`+
+    CAPS.slice().reverse().map(c=>`<div class="ro"><div class="ro-top"><div style="flex:1;min-width:0">
+      <div style="font-weight:600;text-wrap:pretty">${c.text||"(no label)"}</div>
+      <div style="font-size:12px;color:var(--fg-dis);font-family:ui-monospace,Menlo,monospace">${c.module} · 21 ${String(c.lid).toUpperCase()} · ${c.raw}</div></div></div></div>`).join("")+`</div></div>` : "";
+  return head + warn + form + list;
+}
+function mountCapture(){
+  const rd=$("#capread"); if(rd) rd.onclick=async()=>{
+    const lid=($("#caplid").value||"").trim().replace(/^0x/i,"");
+    if(!lid){ toast("enter a LID",true); return; }
+    toast("reading 21 "+lid+"…");
+    try{
+      const r=await(await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"read_block",params:{lids:[lid]}})})).json();
+      if(!r.ok){ toast(r.error||"read failed",true); return; }
+      const raws=r.raws||{};
+      const raw=raws[lid]||raws[lid.toLowerCase()]||raws[lid.toUpperCase()];
+      if(!raw){ toast("no answer for 21 "+lid,true); return; }
+      CAP_LAST={lid:lid.toUpperCase(), raw}; render();
+    }catch(e){ toast("network error",true); }
+  };
+  const sv=$("#capsave"); if(sv) sv.onclick=async()=>{
+    if(!CAP_LAST){ toast("read a LID first",true); return; }
+    const text=($("#captext").value||"").trim();
+    if(!text){ toast("add a label",true); return; }
+    const rec={module:storeModule(MODULE), lid:CAP_LAST.lid.toLowerCase(), raw:spacedHex(CAP_LAST.raw), text};
+    try{
+      const r=await(await fetch("/capture",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(rec)})).json();
+      if(r.ok){ CAPS.push(rec); CAP_LAST=null; toast(r.stored===false?"ok (capture store off)":"saved"); render(); }
+      else toast(r.error||"error",true);
+    }catch(e){ toast("network error",true); }
+  };
+}
+function parseFault(str){
+  // "027: shuttle valve switch — electrical failure (Current)" → {text, tag, raw}
+  const mtag = str.match(/\(([^)]+)\)\s*$/);
+  const tag = mtag ? mtag[1] : "";
+  let text = str.replace(/\s*\([^)]+\)\s*$/, "");
+  let raw = "";
+  const mraw = text.match(/^(byte\d+\.bit\d+|[0-9A-Fa-f]{2,3}[:\-][0-9A-Fa-f-]+)\s*/);
+  if(mraw){ raw = mraw[1]; }
+  const mcode = text.match(/^(\d{3}):\s*/);
+  if(mcode){ raw = mcode[1]; text = text.replace(/^\d{3}:\s*/, ""); }
+  return {text, tag, raw, current:/current/i.test(tag)};
+}
+
+// ---- Fault alerting: show current faults once at startup (a modal you dismiss),
+// then only nag about NEW faults during the drive. `ackedFaults` = the fault
+// strings already shown+dismissed (per session). ----
+const ackedFaults = new Set();
+function faultUnacked(){ return ((SNAP&&SNAP.faults)||[]).filter(f=>!ackedFaults.has(f)); }
+function maybeShowFaults(){
+  if(document.getElementById("faultsheet")) return;   // already open
+  const un = faultUnacked();
+  if(un.length) showFaultSheet(un);
+}
+function showFaultSheet(faults){
+  closeFaultSheet();
+  const list = faults.map(f=>{ const p=parseFault(f);
+    return `<div class="ro" style="border-left:4px solid ${p.current?'var(--ic-red)':'var(--ic-yellow)'}">
+      <div class="ro-top"><div class="ro-lbl" style="flex:1;font-size:14px">${p.raw?`<b>${p.raw}</b> · `:''}${p.text}</div>
+      ${p.tag?`<span class="flag ${p.current?'hi':'sus'}">${p.tag}</span>`:''}</div></div>`; }).join("");
+  const el=document.createElement("div"); el.className="sheet"; el.id="faultsheet"; el._faults=faults.slice();
+  el.innerHTML=`<div style="flex:1" onclick="dismissFaults()"></div>
+    <div class="sheet-body" onclick="event.stopPropagation()">
+      <div class="grip"></div>
+      <div style="font-size:20px;font-weight:700;color:var(--ic-red)">⚠ ${faults.length} fault${faults.length>1?'s':''}</div>
+      <div style="font-size:13px;color:var(--fg2);text-wrap:pretty">Stored/active on ${MODULE_NAME[MODULE]||MODULE}. Dismiss to keep driving — after this you're only alerted about NEW faults.</div>
+      <div style="display:flex;flex-direction:column;gap:8px">${list}</div>
+      <button class="btn accent" onclick="dismissFaults()">Dismiss</button></div>`;
+  document.querySelector(".app").appendChild(el);
+}
+function dismissFaults(){ const el=document.getElementById("faultsheet"); if(el){ (el._faults||[]).forEach(f=>ackedFaults.add(f)); el.remove(); } render(); }
+function closeFaultSheet(){ document.getElementById("faultsheet")?.remove(); }
+window.showFaultSheet=showFaultSheet; window.dismissFaults=dismissFaults; window.faultUnacked=faultUnacked;
+function renderFaults(){
+  const faults = (SNAP&&SNAP.faults)||[];
+  const parsed = faults.map(parseFault);
+  const cur = parsed.filter(f=>f.current), log = parsed.filter(f=>!f.current);
+  function group(items, label, dot, note){
+    if(!items.length) return "";
+    const rows = items.map(f=>`<div class="ro" style="border-left:4px solid ${dot}">
+        <div class="ro-top"><div style="flex:1;min-width:0"><div style="font-weight:700;text-wrap:pretty">${f.text}</div>
+          ${f.raw?`<div style="font-size:12px;color:var(--fg-dis)">${f.raw}${f.tag?` · ${f.tag}`:''}</div>`:(f.tag?`<div style="font-size:12px;color:var(--fg-dis)">${f.tag}</div>`:'')}</div></div></div>`).join("");
+    return `<div><div class="row" style="gap:8px;margin:4px 2px 8px"><span class="pdot" style="background:${dot}"></span>
+      <span class="kicker">${label}</span><span style="font-size:12px;color:var(--fg-dis)">${note}</span></div>
+      <div class="grid">${rows}</div></div>`;
+  }
+  const empty = !parsed.length ? `<div class="empty"><div style="font-size:18px;font-weight:700">No fault codes</div>
+    <div class="pretty">${SNAP&&SNAP.status==='connected'?'This module reports a clean fault memory.':'Connect a module on the Connect tab.'}</div></div>` : "";
+  const connected = SNAP&&SNAP.status==="connected";
+  const gate = statusGate();
+  if(gate) return `<div class="row"><h2>Faults</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${MODULE_NAME[MODULE]||MODULE}</span></div>${gate}`;
+  const fw = SNAP && SNAP.fault_watch;
+  return `<div class="row"><h2>Faults</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${MODULE_NAME[MODULE]||MODULE}</span>
+      <button class="iconbtn" id="fwatch" style="margin-left:auto${fw?';border-color:var(--ic-yellow);color:var(--ic-yellow)':''}"><span class="d"${fw?' style="background:var(--ic-yellow)"':''}></span>${fw?'Watch ON':'Fault watch'}</button>
+      <button class="iconbtn" id="freads"><span class="d" style="background:var(--fg2)"></span>Read</button></div>
+    ${group(cur,"Current","var(--ic-red)","present now")}
+    ${group(log,"Logged","var(--ic-yellow)","stored history")}
+    ${empty}
+    ${parsed.length?`<div class="card"><div class="row"><span class="kicker">Report</span></div>
+      <div class="ro-meta" style="display:block;padding:8px 0 0">${cur.length+log.length} code(s) on ${MODULE_NAME[MODULE]||MODULE}. Clear writes to the ECU — ignition on, engine off, re-read after one drive cycle.</div>
+      <div class="row" style="gap:8px;margin-top:10px">
+        <button class="iconbtn" id="fwrite">Write to file</button>
+        <button class="iconbtn" id="fclear" style="border-color:var(--bd-red);color:var(--ic-red);margin-left:auto"><span class="d"></span>Clear codes</button></div></div>`:''}`;
+}
+
+const MODULES = [
+  {id:"motor", name:"TD5 — Engine ECU", desc:"Faults, inputs, outputs. Validated on the car.", tag:"verified", connectable:true},
+  {id:"slabs", name:"SLABS — ABS + Air Suspension", desc:"Faults, heights, actuator tests, ABS bleed.", tag:"verified", connectable:true},
+  {id:"airbag", name:"Airbag / SRS", desc:"Read-only by construction. Faults only.", tag:"experimental", connectable:false},
+  {id:"ace", name:"ACE — Active Cornering", desc:"Fault block isolated, decoding in progress.", tag:"partial", connectable:false},
+  {id:"autobox", name:"Auto gearbox (EAT)", desc:"ReadFaults confirmed, payload undecoded.", tag:"partial", connectable:false},
+  {id:"bcu", name:"BCU — Body Control", desc:"EKA read. No conventional fault memory.", tag:"partial", connectable:false},
+];
+const TAGCOL = {verified:["var(--bg-green)","var(--ic-green)"], experimental:["var(--bg-yellow)","var(--ic-yellow)"], partial:["var(--bg-muted)","var(--fg-dis)"]};
+function renderConnect(){
+  const mode = (SNAP&&SNAP.mode)||"—", src=(SNAP&&SNAP.source)||"—", st=SNAP&&SNAP.status;
+  const active = SNAP&&SNAP.module;
+  const iface = `<div class="card"><div class="row" style="gap:8px;margin-bottom:8px">
+      <span class="pdot" style="background:${st==='connected'?'var(--ic-green)':st==='error'?'var(--ic-red)':'var(--ic-yellow)'}"></span>
+      <span style="font-weight:700">Interface — ${mode==='live'?'live vehicle':'mock (no car)'}</span></div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:2px 16px;font-size:12px;color:var(--fg2)">
+      <span style="color:var(--fg-dis)">SOURCE</span><span>${src}</span>
+      <span style="color:var(--fg-dis)">LINE</span><span>10 400 baud · 8N1 · half duplex</span>
+      <span style="color:var(--fg-dis)">MODE</span><span>${mode} · switch in Settings</span>
+    </div></div>`;
+  const mods = MODULES.map(m=>{
+    const on = m.id===active, col=TAGCOL[m.tag]||TAGCOL.partial;
+    const dis = !m.connectable;
+    // "connected" only when this module is selected AND the session is actually up —
+    // being the selected module without a live link (no cable → status "error") must
+    // NOT read as connected.
+    const live = on && st==="connected";
+    const tag = live ? "connected" : m.tag;
+    return `<button class="opt${on?' on':''}" ${dis?'disabled':`data-mod="${m.id}"`}
+      style="${dis?'opacity:.55;cursor:not-allowed':''}">
+      <div style="flex:1;min-width:0"><div class="on-name">${m.name}</div><div class="on-desc">${m.desc}</div></div>
+      <span class="mtag" style="background:${live?'var(--bg-green)':col[0]};color:${live?'var(--ic-green)':col[1]}">${tag}</span>
+    </button>`;
+  }).join("");
+  let seq = "";
+  const phase = SNAP&&SNAP.connect_phase;
+  if(st==="error"){
+    seq = `<div class="card" style="border-color:var(--bd-red);background:var(--bg-red)">
+      <div style="font-weight:700;color:var(--ic-red)">No connection</div>
+      <div style="font-size:13px;color:var(--fg2);text-wrap:pretty;margin-top:4px">${(SNAP&&SNAP.error)||"The module did not answer."}</div>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--fg2)">
+        <div>— Ignition on, vehicle stationary.</div><div>— Check the KKL cable and OBD pin 7.</div>
+        <div>— SLABS answers best with the engine running.</div></div>
+      <button class="btn accent" id="retry" style="margin-top:10px">Retry</button></div>`;
+  } else if(SEQ.length){
+    const t0 = SEQ[0].t;
+    const rows = SEQ.map((s,i)=>{
+      const last = i===SEQ.length-1, active = last && !SEQ_DONE && st!=="connected";
+      const dot = s.ok ? "var(--ic-green)" : active ? "var(--ic-yellow)" : "var(--fg-dis)";
+      const ms = i? `+${((s.t-SEQ[i-1].t))|0} ms` : "0 ms";
+      return `<div class="row" style="gap:12px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span class="pdot" style="background:${dot};${active?'animation:blink 1s infinite':''}"></span>
+        <span style="flex:1;min-width:0;font-weight:${s.ok?700:600};color:${s.ok?'var(--ic-green)':'var(--fg)'}">${s.phase}</span>
+        <span style="font-size:12px;color:var(--fg-dis);font-variant-numeric:tabular-nums">${ms}</span></div>`;
+    }).join("");
+    seq = `<div class="card"><span class="kicker">Connection sequence</span><div style="margin-top:4px">${rows}</div></div>`;
+  }
+  return `<h2>Connect</h2><div style="font-size:12px;color:var(--fg2)">One session at a time — the K-line is shared.</div>
+    <div style="height:8px"></div>${iface}
+    <div><div class="kicker" style="margin:4px 2px 8px">Select module</div>
+      <div style="display:flex;flex-direction:column;gap:8px">${mods}</div></div>${seq}`;
+}
+
+function radioOpt(name, desc, on, act){
+  return `<button class="opt${on?' on':''}" onclick="${act}"><span class="rr"><i></i></span>
+    <div style="min-width:0"><div class="on-name">${name}</div><div class="on-desc">${desc}</div></div></button>`;
+}
+function setTrust(v){ PREFS.trust=v; savePrefs(); closeSheet(); render(); }
+function setShare(v){
+  PREFS.share=v; savePrefs();
+  fetch("/community/consent",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({consent:v})}).then(()=>loadCommunity()).catch(()=>{});
+  render();
+}
+function setMode(v){
+  fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"set_mode",params:{mode:v}})}).catch(()=>{});
+  closeSheet();
+}
+function setTheme(v){ PREFS.theme=v; savePrefs(); document.documentElement.setAttribute("data-theme",v); openSettings(); }
+function setUnit(k,v){ PREFS.units=Object.assign({}, PREFS.units, {[k]:v}); savePrefs(); render(); openSettings(); }
+window.setTrust=setTrust; window.setShare=setShare; window.setMode=setMode; window.setTheme=setTheme; window.setUnit=setUnit;
+
+function closeSheet(){ document.getElementById("sheet")?.remove(); }
+window.closeSheet=closeSheet;
+function openSettings(){
+  closeSheet();
+  const share = COMMUNITY ? !!COMMUNITY.consent : (PREFS.share===true);
+  const mode = (SNAP&&SNAP.mode)||"mock";
+  const U = PREFS.units||{};
+  const el = document.createElement("div"); el.className="sheet"; el.id="sheet";
+  el.innerHTML = `<div style="flex:1" onclick="closeSheet()"></div>
+    <div class="sheet-body" onclick="event.stopPropagation()">
+      <div class="grip"></div><div style="font-size:20px;font-weight:700">Settings</div>
+      <div><div class="kicker" style="margin-bottom:8px">Trust</div>
+        ${radioOpt("Trusted","Only routines proven on the car. Unverified stays hidden.",PREFS.trust==="trusted","setTrust('trusted')")}
+        <div style="height:8px"></div>
+        ${radioOpt("Experimental","Exposes partial modules and unverified tests. They can misbehave.",PREFS.trust==="experimental","setTrust('experimental')")}</div>
+      <div><div class="kicker" style="margin-bottom:8px">Data source</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ${mode==='mock'?'accent':''}" style="flex:1" onclick="setMode('mock')">Mock</button>
+          <button class="btn ${mode==='live'?'accent':''}" style="flex:1" onclick="setMode('live')">Live vehicle</button></div></div>
+      <div><div class="kicker" style="margin-bottom:8px">Data sharing</div>
+        <div class="row card" style="gap:12px">
+          <div style="flex:1;min-width:0"><div style="font-weight:700">Share anonymous traces</div>
+            <div style="font-size:12px;color:var(--fg2);text-wrap:pretty">Raw fault blocks and unmapped bits — no VIN, no location, no identifiers.</div></div>
+          <div class="tgl ${share?'on':''}" onclick="setShare(${!share})"><span></span></div></div></div>
+      <div><div class="kicker" style="margin-bottom:8px">Display</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ${PREFS.theme==='light'?'accent':''}" style="flex:1" onclick="setTheme('light')">Light</button>
+          <button class="btn ${PREFS.theme==='dark'?'accent':''}" style="flex:1" onclick="setTheme('dark')">Dark</button></div></div>
+      <div><div class="kicker" style="margin-bottom:8px">Units</div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button class="btn ${U.temp==='C'?'accent':''}" style="flex:1" onclick="setUnit('temp','C')">°C</button>
+          <button class="btn ${U.temp==='F'?'accent':''}" style="flex:1" onclick="setUnit('temp','F')">°F</button></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ${U.dist==='km'?'accent':''}" style="flex:1" onclick="setUnit('dist','km')">km · km/h</button>
+          <button class="btn ${U.dist==='mi'?'accent':''}" style="flex:1" onclick="setUnit('dist','mi')">miles · mph</button></div></div>
+      <div><div class="kicker" style="margin-bottom:8px">Advanced</div>
+        <a class="btn" href="/admin" style="display:block;text-align:center;text-decoration:none">Mapping console (admin)</a>
+        <div style="font-size:12px;color:var(--fg2);text-wrap:pretty;margin-top:6px">Same app, admin mode — adds the Map tab (coverage). Capture, docs and signal editing come next. Password protected.</div></div>
+      ${(SNAP&&SNAP.allow_shutdown) ? `<div><div class="kicker" style="margin-bottom:8px">Power</div>
+        <button class="btn" style="display:block;width:100%;border-color:var(--bd-red);color:var(--ic-red)" onclick="shutdownPi()">Shut down Pi</button>
+        <div style="font-size:12px;color:var(--fg2);text-wrap:pretty;margin-top:6px">Powers off the Raspberry Pi safely, then wait for the green LED to stop before cutting power. Stopgap until a proper power control exists.</div></div>` : ''}
+      <button class="btn accent" onclick="closeSheet()">Done</button></div>`;
+  document.querySelector(".app").appendChild(el);
+}
+window.openSettings=openSettings;
+
+async function shutdownPi(){
+  if(!confirm("Shut down the Pi now? The dashboard will go offline; wait for the green LED to stop before cutting power.")) return;
+  try{
+    const r = await (await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shutdown"})})).json();
+    if(r.ok){ closeSheet(); toast("Shutting down the Pi…"); }
+    else toast(r.error||"Shutdown refused", true);
+  }catch(e){ closeSheet(); toast("Shutting down the Pi…"); }  // fetch drops as the Pi powers off — expected
+}
+window.shutdownPi=shutdownPi;
+
+function acceptConsent(){
+  if(PREFS.share===null) return;
+  PREFS.consentDone=true; savePrefs();
+  fetch("/community/consent",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({consent:PREFS.share===true})}).then(()=>loadCommunity()).catch(()=>{});
+  document.getElementById("consent-ov")?.remove();
+  render();
+}
+window.acceptConsent=acceptConsent;
+function renderConsent(){
+  if(document.getElementById("consent-ov")) { updateConsentBtn(); return; }
+  const el=document.createElement("div"); el.className="overlay"; el.id="consent-ov";
+  el.style.background="var(--bg-body)";
+  el.innerHTML = `<div style="flex:1;overflow-y:auto;padding:24px 16px;display:flex;flex-direction:column;gap:16px">
+      <div><div class="kicker">First start</div><div style="font-size:24px;line-height:32px;font-weight:700">Before you connect</div></div>
+      <div style="font-size:14px;color:var(--fg2);text-wrap:pretty">This tool writes to real ECUs over the K-line. Two choices decide what it may do. Both change later in Settings.</div>
+      <div><div class="kicker" style="margin-bottom:8px">Trust</div><div id="c-trust"></div></div>
+      <div><div class="kicker" style="margin-bottom:8px">Data sharing</div><div id="c-share"></div>
+        <div style="font-size:12px;color:var(--fg-dis);margin-top:8px;text-wrap:pretty">Sharing is off unless chosen here. Nothing leaves the device before this screen is answered.</div></div>
+    </div>
+    <div style="padding:16px;border-top:1px solid var(--border);background:var(--bg-surface);display:flex;flex-direction:column;gap:8px">
+      <button class="btn" id="c-continue" onclick="acceptConsent()">Continue</button>
+      <div id="c-hint" style="font-size:12px;color:var(--fg-dis);text-align:center"></div></div>`;
+  document.querySelector(".app").appendChild(el);
+  document.getElementById("c-trust").innerHTML =
+    radioOpt("Trusted","Only routines proven on the car.",PREFS.trust==="trusted","setTrustC('trusted')")+
+    '<div style="height:8px"></div>'+
+    radioOpt("Experimental","Exposes partial modules and unverified tests.",PREFS.trust==="experimental","setTrustC('experimental')");
+  document.getElementById("c-share").innerHTML =
+    radioOpt("Share anonymous traces","Helps name unknown bits. No VIN, no location.",PREFS.share===true,"setShareC(true)")+
+    '<div style="height:8px"></div>'+
+    radioOpt("Don\'t share","Nothing leaves the device.",PREFS.share===false,"setShareC(false)");
+  updateConsentBtn();
+}
+function setTrustC(v){ PREFS.trust=v; renderConsent2(); }
+function setShareC(v){ PREFS.share=v; renderConsent2(); }
+function renderConsent2(){ document.getElementById("consent-ov")?.remove(); renderConsent(); }
+window.setTrustC=setTrustC; window.setShareC=setShareC;
+function updateConsentBtn(){
+  const btn=document.getElementById("c-continue"), hint=document.getElementById("c-hint");
+  const ready = PREFS.share!==null;
+  if(btn){ btn.className = "btn"+(ready?" accent":""); btn.style.opacity = ready?"1":".5"; btn.style.cursor=ready?"pointer":"not-allowed"; }
+  if(hint) hint.textContent = ready ? ("Trust "+PREFS.trust+" · sharing "+(PREFS.share?"on":"off")+" · changeable in Settings.")
+                                    : "Answer data sharing to continue.";
+}
+
+async function readBlock(lidsStr){
+  const lids = lidsStr.split(/[ ,]+/).filter(Boolean);
+  toast("reading "+lids.length+" LID(s)…");
+  try{
+    const r = await (await fetch("/command",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"read_block",params:{lids}})})).json();
+    const out = document.getElementById("dump");
+    if(!r.ok){ toast("Error: "+(r.error||"?"),true); return; }
+    const rows = Object.entries(r.raws||{}).map(([lid,hex])=>
+      `<div class="row" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;gap:12px">
+        <span style="color:var(--ic-blue)">21 ${lid}</span><span style="flex:1;word-break:break-all">${hex.replace(/(..)/g,"$1 ")}</span></div>`).join("");
+    if(out) out.innerHTML = rows || '<span style="color:var(--fg-dis)">no LID answered</span>';
+    toast("read "+Object.keys(r.raws||{}).length+" LID(s)");
+  }catch(e){ toast("network error",true); }
+}
+window.readBlock=readBlock;
+function writeFaultsFile(){
+  const faults=(SNAP&&SNAP.faults)||[], name=MODULE_NAME[MODULE]||MODULE;
+  const now=new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
+  const lines=["D2 Diag — fault report","Module: "+name,"Time:   "+new Date().toISOString(),
+    "Codes:  "+faults.length,""].concat(faults.length?faults.map(f=>"  "+f):["  (no fault codes)"]);
+  const blob=new Blob([lines.join("\n")+"\n"],{type:"text/plain"});
+  const url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download=`faults-${MODULE}-${now}.txt`; document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+  toast("wrote faults-"+MODULE+"-"+now+".txt");
+}
+window.writeFaultsFile=writeFaultsFile;
+const UTIL_LIDS = {
+  motor: {ex:"09 0D 10 1A 1B 1C 40", note:"09 rpm · 1A temps · 1B pedal · 1C boost · 40 injector balance"},
+  slabs: {ex:"54 43 50 44 56", note:"54 heights · 43 wheel speeds · 50 ABS sensors · 44 supply · 56 door"},
+};
+function renderUtilities(){
+  const name = MODULE_NAME[MODULE]||MODULE, u = UTIL_LIDS[MODULE]||{ex:"",note:""};
+  const connected = SNAP && SNAP.status==="connected";
+  return `<div class="row"><h2>Utilities</h2><span style="font-size:12px;color:var(--fg2);margin-left:2px">· ${name}</span></div>
+    <div class="card"><div class="kicker" style="margin-bottom:8px">Raw LID block dump</div>
+      <div style="font-size:12px;color:var(--fg2);text-wrap:pretty;margin-bottom:8px">Read raw <span style="font-family:ui-monospace">21 xx</span> data straight off the ECU — read-only. ${u.note}</div>
+      <div class="row" style="gap:8px">
+        <input id="lidin" value="${u.ex}" placeholder="e.g. 54 43 50" style="flex:1;min-height:44px;padding:0 12px;border:1px solid var(--border-emph);border-radius:10px;background:var(--bg-surface);color:var(--fg);font-family:ui-monospace,Menlo,monospace;font-size:13px">
+        <button class="btn accent" onclick="readBlock(document.getElementById('lidin').value)">Read</button></div>
+      <div id="dump" style="margin-top:12px;display:flex;flex-direction:column;gap:4px"></div></div>
+    ${comingCard("Coming", [
+      {name:"ECU identifiers (1A — VIN, versions)",tag:"planned"},
+      {name:"Routines & security status",tag:"planned"},
+      {name:"Saved logs & reports",tag:"planned"}])}`;
+}
+
+function renderNav(){
+  $("#nav").innerHTML = tabList().map(id=>
+    `<button class="${id===TAB?'on':''}" data-tab="${id}"><span class="nd"></span>${SCREENS[id].label}</button>`).join("");
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ TAB=b.dataset.tab; renderNav(); render(); });
+}
+$("#setbtn").onclick=openSettings;
+renderNav(); render();
+</script>
+</body>
+</html>

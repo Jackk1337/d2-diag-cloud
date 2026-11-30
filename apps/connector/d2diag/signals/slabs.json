@@ -1,0 +1,181 @@
+[
+  {
+    "name": "height_left",
+    "lid": "54",
+    "offset": 0,
+    "kind": "u8",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "belagt",
+    "limits": null,
+    "source": "21 54 byte0 = left height; proven via variance session.log 2026-08-08 reference tool reference: normal ~110–135 (calibration-dependent); L and R should sit close to each other on level ground; fixed 0/255 = broken arm/sensor."
+  },
+  {
+    "name": "height_right",
+    "lid": "54",
+    "offset": 1,
+    "kind": "u8",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "belagt",
+    "limits": null,
+    "source": "21 54 byte1 = right height; proven via variance session.log 2026-08-08 reference tool reference: normal ~110–135 (calibration-dependent); L and R should sit close to each other on level ground; fixed 0/255 = broken arm/sensor."
+  },
+  {
+    "name": "any_door",
+    "lid": "56",
+    "offset": 0,
+    "kind": "bit",
+    "bit": 0,
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "belagt",
+    "limits": null,
+    "states": {
+      "0": "closed",
+      "1": "open"
+    },
+    "source": "21 56 byte0 bit0 = any-door; PROVEN via differential 2026-08-08 (00 closed/01 open)"
+  },
+  {
+    "name": "battery",
+    "lid": "44",
+    "offset": 12,
+    "kind": "u8",
+    "scale": 0.0625,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "belagt",
+    "limits": [
+      11.5,
+      15.0
+    ],
+    "source": "21 44 byte12 u8×0.0625 V. PROVEN in the car 2026-08-20: 13.5 V with the engine running (charging), 12.0 V with the engine off — tracks system voltage correctly."
+  },
+  {
+    "name": "ecu_supply",
+    "lid": "44",
+    "offset": 13,
+    "kind": "u8",
+    "scale": 0.0625,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "belagt",
+    "limits": [
+      11.5,
+      15.0
+    ],
+    "source": "21 44 byte13 u8×0.0625 V. PROVEN 2026-08-20: same as battery (13.5 V engine on, 12.0 V off)."
+  },
+  {
+    "name": "wheel_speed_fl",
+    "lid": "43",
+    "offset": 0,
+    "kind": "u16le",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "source": "21 43@0 u16le. Decoding PROVEN in the car 2026-08-20 (all four read 124 stationary, ≠ km/h). ⚠ WHEEL order (which offset = which wheel) not confirmed — all equally stationary cannot be told apart. Requires a spin-ONE-wheel test. CANDIDATE until then."
+  },
+  {
+    "name": "wheel_speed_fr",
+    "lid": "43",
+    "offset": 2,
+    "kind": "u16le",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "source": "21 43@2 u16le. Decoding PROVEN in the car 2026-08-20 (all four read 124 stationary, ≠ km/h). ⚠ WHEEL order (which offset = which wheel) not confirmed — all equally stationary cannot be told apart. Requires a spin-ONE-wheel test. CANDIDATE until then."
+  },
+  {
+    "name": "wheel_speed_rl",
+    "lid": "43",
+    "offset": 4,
+    "kind": "u16le",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "source": "21 43@4 u16le. Decoding PROVEN in the car 2026-08-20 (all four read 124 stationary, ≠ km/h). ⚠ WHEEL order (which offset = which wheel) not confirmed — all equally stationary cannot be told apart. Requires a spin-ONE-wheel test. CANDIDATE until then."
+  },
+  {
+    "name": "wheel_speed_rr",
+    "lid": "43",
+    "offset": 6,
+    "kind": "u16le",
+    "scale": 1.0,
+    "bias": 0.0,
+    "unit": "",
+    "confidence": "kandidat",
+    "limits": null,
+    "source": "21 43@6 u16le. Decoding PROVEN in the car 2026-08-20 (all four read 124 stationary, ≠ km/h). ⚠ WHEEL order (which offset = which wheel) not confirmed — all equally stationary cannot be told apart. Requires a spin-ONE-wheel test. CANDIDATE until then."
+  },
+  {
+    "name": "abs_sensor_fl",
+    "lid": "50",
+    "offset": 0,
+    "kind": "u8",
+    "scale": 0.02,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "kandidat",
+    "limits": [
+      1.5,
+      3.0
+    ],
+    "source": "21 50@0 u8×0.02 V. Decoding PROVEN 2026-08-20 (all ~2.3 V steady). ⚠ WHEEL order not confirmed. CANDIDATE."
+  },
+  {
+    "name": "abs_sensor_fr",
+    "lid": "50",
+    "offset": 1,
+    "kind": "u8",
+    "scale": 0.02,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "kandidat",
+    "limits": [
+      1.5,
+      3.0
+    ],
+    "source": "21 50@1 u8×0.02 V. Decoding PROVEN 2026-08-20 (all ~2.3 V steady). ⚠ WHEEL order not confirmed. CANDIDATE."
+  },
+  {
+    "name": "abs_sensor_rl",
+    "lid": "50",
+    "offset": 2,
+    "kind": "u8",
+    "scale": 0.02,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "kandidat",
+    "limits": [
+      1.5,
+      3.0
+    ],
+    "source": "21 50@2 u8×0.02 V. Decoding PROVEN 2026-08-20 (all ~2.3 V steady). ⚠ WHEEL order not confirmed. CANDIDATE."
+  },
+  {
+    "name": "abs_sensor_rr",
+    "lid": "50",
+    "offset": 3,
+    "kind": "u8",
+    "scale": 0.02,
+    "bias": 0.0,
+    "unit": "V",
+    "confidence": "kandidat",
+    "limits": [
+      1.5,
+      3.0
+    ],
+    "source": "21 50@3 u8×0.02 V. Decoding PROVEN 2026-08-20 (all ~2.3 V steady). ⚠ WHEEL order not confirmed. CANDIDATE."
+  }
+]

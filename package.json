@@ -13,8 +13,9 @@
     "typecheck": "npm --workspace packages/shared run typecheck && npm --workspace apps/web run typecheck",
     "test": "npm --workspace apps/web run test",
     "serve": "python3 -m d2connector serve --mock --open",
-    "app": "npm run build && python3 -m d2connector serve --mock --open",
-    "lint": "npm --workspace apps/web run lint"
+    "app": "npm run build && python3 -m d2connector serve --open",
+    "lint": "npm --workspace apps/web run lint",
+    "test:connector": "cd apps/connector && python3 -m pytest -q"
   },
   "devDependencies": {
     "typescript": "^5.6.3"

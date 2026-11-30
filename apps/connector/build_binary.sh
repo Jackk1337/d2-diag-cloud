@@ -7,9 +7,8 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 echo "› building web UI"
 (cd "$repo" && npm run build)
 
-echo "› installing pyinstaller"
-python3 -m pip install -q pyinstaller
-# For a live (car) binary, also: python3 -m pip install -e "$repo/../discovery2-diag"
+echo "› installing pyinstaller + connector deps (pyserial)"
+python3 -m pip install -q pyinstaller "$repo/apps/connector"
 
 echo "› building binary"
 cd "$repo/apps/connector"

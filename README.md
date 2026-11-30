@@ -26,12 +26,13 @@ The connector owns all real-time timing and safety gating; the browser is just t
 ```bash
 # one-time
 npm install
-pip install -e apps/connector         # the local server (stdlib only; add d2diag later for the car)
+pip install -e apps/connector         # the local server + K-line stack (only dep: pyserial)
 
 # build the UI and launch — opens your browser at http://localhost:8787
 npm run app
 ```
-`npm run app` builds the web app and starts the connector serving it with synthetic data.
+`npm run app` builds the web app and starts the connector serving it. It starts on demo data;
+click **Connect car** to talk to the real car (see below).
 Everything works: live gauges, codes read/clear + all-module scan, service tests incl. the
 ABS-bleed wizard, logging, vehicles/garage (persist across restarts), dark/light theme, units.
 
@@ -41,15 +42,28 @@ npm run dev        # Vite dev server at :5173, in-browser mock data (no connecto
 ```
 
 ## With the car
-```bash
-pip install -e ../discovery2-diag      # the proven d2diag K-line stack
-python -m d2connector serve --serial auto --open
-```
+1. Plug the K-line cable (KKL / VAG-COM 409.1, FTDI or CH340) into the laptop and into the
+   diagnostic socket under the dashboard (driver's side). Key to **position II**.
+2. Start D2 Diag (`npm run app`, or double-click the binary) and click **Connect car**.
+3. Pick **Engine (Td5)** or **ABS / Suspension (SLABS)** → **Connect**.
+
+The wizard finds the cable by itself and checks, in order: cable present → port opens →
+cable powered by the car (echo test) → module wakes up. If a check fails it says what's
+wrong in plain English and how to fix it, e.g. the Linux `dialout` permission (with the
+command to copy), brltty stealing a CH340, the cable not plugged into the car, ignition off,
+or SLABS needing ~28 s of quiet before a retry. Your choice of module and cable is remembered.
+
+Command-line users can still connect at start: `python -m d2connector serve --serial auto --open`.
+
+### Linux: one-time permission
+Serial ports belong to the `dialout` group. If the wizard says so, run
+`sudo usermod -aG dialout $USER` and log out/in.
 
 ## Where things live
 ```
 apps/web/          React + TS + Vite + Tailwind UI
-apps/connector/    Python local server (serves UI + /api), reuses d2diag; PyInstaller target
+apps/connector/    Python local server (serves UI + /api) + d2diag K-line stack; PyInstaller target
+docs/protocol/     K-line protocol notes, captures, test plan (from discovery2-diag)
 packages/shared/   TS data contract + mock generator
 ```
 Local data (vehicles, sessions, fault history, logs) is stored per-OS:
@@ -60,11 +74,12 @@ Local data (vehicles, sessions, fault history, logs) is stored per-OS:
 | command | what |
 |---|---|
 | `npm run app` | build UI + serve locally (mock), open browser |
-| `python -m d2connector serve --mock\|--serial auto [--port N] [--open]` | run the local server |
+| `d2connector` | start + open the browser (same as `serve --open`) |
+| `python -m d2connector serve [--serial PORT\|auto] [--port N] [--open]` | run the local server (demo data until connected) |
 | `d2connector config` | show config + data dir |
 | `npm run dev` | UI-only dev server (mock) |
 | `npm test` | web + shared tests (Vitest) |
-| `python3 apps/connector/tests/test_*.py` | connector tests |
+| `npm run test:connector` | connector + K-line stack tests (pytest) |
 
 ## Packaging → double-click binary
 A PyInstaller spec bundles the connector **and** the built web UI into one file (no Python
@@ -72,10 +87,10 @@ install needed by the end user):
 ```bash
 npm run build                       # build the UI first
 bash apps/connector/build_binary.sh # → apps/connector/dist/d2connector  (this OS)
-./apps/connector/dist/d2connector serve --mock --open
+./apps/connector/dist/d2connector          # starts and opens the browser
 ```
 Cross-OS binaries (`.exe` / macOS / Linux) build in CI — `.github/workflows/build.yml` runs
-on `windows/macos/ubuntu` runners on a `v*` tag, **bundles the d2diag live stack (car-ready)**,
+on `windows/macos/ubuntu` runners on a `v*` tag, **bundles the in-repo K-line stack (car-ready)**,
 and attaches the binaries + SHA256 sums to a GitHub Release:
 ```bash
 git tag v0.1.0 && git push --tags
@@ -87,3 +102,8 @@ run them per-OS and how to add macOS notarization / Windows code-signing.
 Local-first v1. Modules: **TD5** (full) + **SLABS** (full) live data + service tests; **BCU**
 read-only; ACE/autobox/airbag fault-read experimental. Not included: a cloud/API (deferred),
 the BCU EKA (Valeo seed→key still unknown), and prebuilt binaries (planned).
+
+## Credits
+The K-line / KWP2000 stack (`apps/connector/d2diag`) and the protocol notes in `docs/protocol`
+come from the MIT-licensed [discovery2-diag](https://github.com/Leijoma/discovery2-diag) by
+leijoma and contributors. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

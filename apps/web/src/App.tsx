@@ -1,5 +1,6 @@
 import { useApp } from "./state";
 import { LiveProvider } from "./live";
+import { ConnectProvider } from "./connect";
 import { ToastProvider } from "./components/Toast";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Shell } from "./components/Shell";
@@ -19,7 +20,9 @@ export function App() {
           </div>
         ) : (
           <LiveProvider>
-            <Shell />
+            <ConnectProvider>
+              <Shell />
+            </ConnectProvider>
           </LiveProvider>
         )}
       </ToastProvider>

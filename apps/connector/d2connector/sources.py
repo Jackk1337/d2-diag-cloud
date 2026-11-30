@@ -1,9 +1,8 @@
-"""Data sources the runner drives. MockSource needs no car; LiveSource wraps the
-proven d2diag DataSources for the real K-line path (lazy-imported so --mock has no
-dependency on d2diag or pyserial)."""
+"""Data sources the runner drives. MockSource needs no car; LiveSource wraps the in-repo
+d2diag DataSources for the real K-line path (lazy-imported so --mock never needs pyserial)."""
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from . import contract
 
@@ -12,6 +11,9 @@ class Source:
     module: str = "motor"
     mode: str = "mock"
     recording: bool = False
+
+    def disconnect(self) -> None:
+        """Release the bus (live) — no-op for mock."""
 
     def poll(self) -> Dict[str, Any]:  # pragma: no cover - interface
         raise NotImplementedError
@@ -69,23 +71,41 @@ class MockSource(Source):
 class LiveSource(Source):
     """Adapter over d2diag DataSources (TD5 / SLABS). Imported lazily."""
 
-    def __init__(self, port: str = "auto") -> None:
-        self.module = "motor"
+    def __init__(self, port: str = "auto", module: str = "motor",
+                 on_progress: Optional[Callable[[str], None]] = None) -> None:
+        self.module = module
         self.mode = "live"
         self.recording = False
         self._port = port
         self._impl = None  # the active d2diag DataSource
+        # called with human-readable progress while a module is being woken up
+        self.on_progress = on_progress
+
+    @property
+    def port(self) -> str:
+        return self._port
 
     def _ensure(self):
         if self._impl is not None:
             return self._impl
-        # Lazy import so --mock never needs d2diag/pyserial.
+        if self.module not in ("motor", "slabs"):
+            raise RuntimeError(f"live data for '{self.module}' is not supported yet (TD5 and SLABS only)")
+        # Lazy import so --mock never needs pyserial.
         from d2diag.web.sources import Td5DataSource, SlabsDataSource  # type: ignore
 
         self._impl = (
             SlabsDataSource(self._port) if self.module == "slabs" else Td5DataSource(self._port)
         )
+        self._impl.on_progress = self.on_progress
         return self._impl
+
+    def disconnect(self) -> None:
+        if self._impl is not None:
+            try:
+                self._impl.disconnect()
+            except Exception:
+                pass
+            self._impl = None
 
     def poll(self) -> Dict[str, Any]:
         try:
@@ -114,12 +134,7 @@ class LiveSource(Source):
         params = params or {}
         if action == "select_module":
             self.module = str(params.get("module", self.module))
-            if self._impl is not None:
-                try:
-                    self._impl.disconnect()
-                except Exception:
-                    pass
-                self._impl = None
+            self.disconnect()
             return {"ok": True, "message": f"module -> {self.module}"}
         if action == "read_all_faults":
             from d2diag import faultscan  # type: ignore

@@ -9,6 +9,8 @@ import type {
   FaultHistoryEntry,
   ModuleFaultRow,
   Vehicle,
+  PortList,
+  ConnectionInfo,
 } from "@d2/shared";
 
 export type Unsub = () => void;
@@ -42,6 +44,14 @@ export interface DiagBackend {
   subscribeDevices(uid: string, cb: (devices: Array<DeviceMeta & { id: string }>) => void): Unsub;
   createPairingCode(uid: string, deviceName: string): Promise<string>;
 
+  /* ---- car connection ("Connect car" wizard) ---- */
+  listPorts(): Promise<PortList>;
+  /** Start a connect attempt; progress arrives via subscribeConnection. */
+  connect(port: string | null, module: ModuleKey): Promise<{ ok: boolean; error?: string }>;
+  /** Drop the car link and go back to demo data. */
+  disconnect(): Promise<void>;
+  subscribeConnection(cb: (c: ConnectionInfo | null) => void): Unsub;
+
   /* ---- live telemetry ---- */
   subscribeLive(
     deviceId: string,
@@ -70,4 +80,4 @@ export interface DiagBackend {
   deleteVehicle(uid: string, vehicleId: string): Promise<void>;
 }
 
-export type { Snapshot, DeviceMeta, Command, CommandResult, ModuleKey, Mode, LoggingSession, FaultHistoryEntry, Vehicle };
+export type { Snapshot, DeviceMeta, Command, CommandResult, ModuleKey, Mode, LoggingSession, FaultHistoryEntry, Vehicle, PortList, ConnectionInfo };

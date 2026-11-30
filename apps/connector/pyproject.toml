@@ -1,15 +1,13 @@
 [project]
 name = "d2connector"
-version = "0.1.0"
-description = "Local-first server for D2 Diag: serves the web app + a localhost API, reusing the d2diag K-line stack."
+version = "0.2.0"
+description = "Local-first server for D2 Diag: serves the web app + a localhost API, with the built-in d2diag K-line stack."
 requires-python = ">=3.9"
-dependencies = []  # stdlib only for mock/serve; d2diag is optional (live path)
+# pyserial is the only runtime dependency (talks to the USB K-line cable).
+# The K-line stack (`d2diag`) lives in this package — see THIRD_PARTY_LICENSES.md.
+dependencies = ["pyserial>=3.5"]
 
-# The live (car) path reuses the proven d2diag library. Install it editable in dev:
-#   pip install -e ../../../discovery2-diag
-# It is an optional dependency so `--mock` works with no car and no d2diag present.
 [project.optional-dependencies]
-live = ["d2diag"]
 dev = ["pytest>=7"]
 build = ["pyinstaller>=6"]
 
@@ -22,4 +20,14 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["d2connector*"]
+include = ["d2connector*", "d2diag*"]
+
+[tool.setuptools.package-data]
+"d2diag.web" = ["dashboard.html", "dashboard_v2.html"]
+"d2diag.signals" = ["*.json"]
+"d2diag.td5" = ["*.json"]
+"d2diag.slabs" = ["*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

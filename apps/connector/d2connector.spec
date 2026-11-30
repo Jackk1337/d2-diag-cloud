@@ -11,18 +11,12 @@ if os.path.isdir(web_dist):
     # shipped under _MEIPASS/web ; cli._default_web_dir() looks there when frozen
     datas.append((web_dist, "web"))
 
-hidden = []
-# Bundle the live (car) K-line stack + pyserial only if installed in the build env.
-try:
-    import d2diag  # noqa: F401
-    from PyInstaller.utils.hooks import collect_submodules, collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-    hidden += collect_submodules("d2diag")
-    hidden += ["serial", "serial.tools", "serial.tools.list_ports"]
-    # d2diag ships signal-store JSON + html as package data — needed by the live decoder.
-    datas += collect_data_files("d2diag")
-except Exception:
-    pass
+# The in-repo K-line stack (d2diag) + pyserial are always bundled, so every binary can
+# talk to the car. d2diag ships signal-store / fault-map JSON as package data.
+hidden = collect_submodules("d2diag") + collect_submodules("serial")
+datas += collect_data_files("d2diag")
 
 a = Analysis(
     [os.path.join(here, "run_connector.py")],
